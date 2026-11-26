@@ -8,11 +8,11 @@ import { inputClass, linkClass } from "../lib/styles"
 
 function ProductList() {
     usePageTitle("Shop all");
-    const { products, error } = useProducts();
+    const { products, error, down } = useProducts();
     const [searchTerm, setSearchTerm] = useState("");
     const [sortOrder, setSortOrder] = useState("");
 
-    if (error) return <ErrorState message={error} />;
+    if (error) return <ErrorState message={error} title={down ? "We'll be back shortly" : undefined} />;
 
     const search = searchTerm.trim().toLowerCase();
     const shown = (products ?? [])

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { fetchProducts } from "./products"
+import { fetchProducts, ServerDownError } from "./products"
 import type { Product } from "./products"
 
 // Moving between the homepage and the shop reuses the list for a minute
@@ -20,14 +20,23 @@ function loadProducts() {
 export function useProducts() {
     const [products, setProducts] = useState<Product[] | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [down, setDown] = useState(false);
 
     useEffect(() => {
         let live = true;
         loadProducts()
             .then((list) => { if (live) setProducts(list); })
-            .catch(() => { if (live) setError("We couldn't load the collection. Check your connection and try again."); });
+            .catch((err) => {
+                if (!live) return;
+                if (err instanceof ServerDownError) {
+                    setDown(true);
+                    setError("The shop is taking a short break. Please try again in a little while.");
+                } else {
+                    setError("We couldn't load the collection. Check your connection and try again.");
+                }
+            });
         return () => { live = false; };
     }, []);
 
-    return { products, error };
+    return { products, error, down };
 }

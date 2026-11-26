@@ -28,7 +28,7 @@ const PROMISES = [
 
 function Home() {
     usePageTitle(null);
-    const { products, error } = useProducts();
+    const { products, error, down } = useProducts();
 
     return (
         <main>
@@ -89,7 +89,7 @@ function Home() {
                         </Link>
                     </div>
 
-                    {error ? <ErrorState message={error} /> : products ? (
+                    {error ? <ErrorState message={error} title={down ? "We'll be back shortly" : undefined} /> : products ? (
                         <ProductGrid products={products} />
                     ) : (
                         <>

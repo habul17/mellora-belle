@@ -46,8 +46,13 @@ function withText(product: Product): Product {
     return { ...product, details: product.details ?? "", sizeChart: product.sizeChart ?? "", care: product.care ?? "" };
 }
 
+// The shop's server answered, but with a fault (say its database is down), as
+// opposed to the visitor's own connection failing.
+export class ServerDownError extends Error {}
+
 export async function fetchProducts(): Promise<Product[]> {
     const response = await fetch(`${API}/products`);
+    if (response.status >= 500) throw new ServerDownError("The shop is down");
     const data = await response.json();
     if (!Array.isArray(data.products)) throw new Error(data.error ?? "Could not load products");
     return data.products.map(withText);

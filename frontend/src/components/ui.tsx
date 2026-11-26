@@ -111,9 +111,9 @@ export function EmptyState({ title, icon, children, action }:
     );
 }
 
-export function ErrorState({ message }: { message: string }) {
+export function ErrorState({ message, title = "Something went wrong" }: { message: string; title?: string }) {
     return (
-        <EmptyState title="Something went wrong"
+        <EmptyState title={title}
             action={<Button variant="secondary" onClick={() => window.location.reload()}>Try again</Button>}>
             <p>{message}</p>
         </EmptyState>
