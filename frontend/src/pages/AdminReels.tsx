@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react"
 import { Navigate } from "react-router-dom"
-import AdminNav from "../components/AdminNav"
-import { authFetch, getToken } from "../lib/api"
+import AdminPage from "../components/AdminPage"
+import { authFetch, failureMessage, getToken } from "../lib/api"
 import { reelCover } from "../lib/reels"
 
 type AdminReel = {
@@ -41,12 +41,11 @@ function AdminReels() {
                     setProducts(productData.products);
                 } else setError(reelData.error ?? productData.error ?? "Could not load reels");
             })
-            .catch(() => setError("Could not reach the server"));
+            .catch((err) => setError(failureMessage(err)));
     }, [token]);
 
     if (!token) return <Navigate to="/admin/login?from=/admin/reels" replace />;
-    if (error) return <div className="admin">{error}</div>;
-    if (!reels) return <div className="admin">Loading...</div>;
+    if (error || !reels) return <AdminPage title="Reels" error={error} loading />;
 
     async function addReel() {
         setBusy(true);
@@ -94,12 +93,10 @@ function AdminReels() {
     };
 
     return (
-        <main className="admin">
-            <AdminNav />
-            <h1>Reels</h1>
+        <AdminPage title="Reels">
             <p>The newest 12 show on the home page, newest first. Removing one here doesn't touch Instagram.</p>
 
-            <section style={{ borderTop: "1px solid #ccc", paddingTop: 8, marginTop: 8 }}>
+            <section>
                 <h2>Add a reel</h2>
                 <p>Upload the reel's video to Cloudinary first (the file from your phone), then copy its link.</p>
                 <p>
@@ -132,16 +129,16 @@ function AdminReels() {
                     </label>
                 </p>
                 <p>
-                    <button onClick={addReel} disabled={busy || !form.videoUrl.trim() || !form.instagramUrl.trim()}>Add reel</button>
+                    <button className="main" onClick={addReel} disabled={busy || !form.videoUrl.trim() || !form.instagramUrl.trim()}>Add reel</button>
                     {note("new")}
                 </p>
             </section>
 
-            <section style={{ borderTop: "1px solid #ccc", paddingTop: 8, marginTop: 8 }}>
+            <section>
                 <h2>On the home page</h2>
                 {note("list")}
                 {reels.length === 0 ? <p>No reels yet. The home page hides the section until you add one.</p> : (
-                    <table>
+                    <div className="overflow-x-auto"><table>
                         <thead>
                             <tr>
                                 <th>Cover</th>
@@ -169,10 +166,10 @@ function AdminReels() {
                                 </tr>
                             ))}
                         </tbody>
-                    </table>
+                    </table></div>
                 )}
             </section>
-        </main>
+        </AdminPage>
     );
 }
 

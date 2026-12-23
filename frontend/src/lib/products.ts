@@ -1,5 +1,5 @@
 // The shape GET /products and GET /products/:slug send back.
-import { API } from "./api"
+import { API, ServerDownError } from "./api"
 import type { Offer } from "./offers"
 
 export type Variant = {
@@ -47,10 +47,6 @@ export function isSoldOut(product: Product) {
 function withText(product: Product): Product {
     return { ...product, details: product.details ?? "", sizeChart: product.sizeChart ?? "", care: product.care ?? "" };
 }
-
-// The shop's server answered, but with a fault (say its database is down), as
-// opposed to the visitor's own connection failing.
-export class ServerDownError extends Error {}
 
 export type Catalog = { products: Product[]; offers: Offer[] };
 

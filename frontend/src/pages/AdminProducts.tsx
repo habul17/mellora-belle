@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react"
 import type { ChangeEvent } from "react"
 import { Link, Navigate } from "react-router-dom"
-import AdminNav from "../components/AdminNav"
-import { authFetch, getToken } from "../lib/api"
+import AdminPage from "../components/AdminPage"
+import { authFetch, failureMessage, getToken } from "../lib/api"
 import { formatPrice } from "../lib/format"
 import { sized } from "../lib/images"
 import { bySize } from "../lib/products"
@@ -110,6 +110,7 @@ function ProductForm({ draft, setDraft, categories, addCategory, isNew }: {
         setDraft((prev) => ({ ...prev, [key]: value }));
     };
     const photos = draft.images.split("\n").map((line) => line.trim()).filter(Boolean);
+    const setPhotos = (urls: string[]) => setDraft((prev) => ({ ...prev, images: urls.join("\n") }));
 
     async function saveCategory() {
         if (newCategory === null || !newCategory.trim()) return;
@@ -183,12 +184,12 @@ function ProductForm({ draft, setDraft, categories, addCategory, isNew }: {
                 </label>
             </p>
             <p>
-                <label>Price (₹) <input type="number" min={1} value={draft.basePrice} onChange={set("basePrice")} style={{ width: "7em" }} /></label>
-                <label>Original price (₹, optional, shown crossed out) <input type="number" min={1} value={draft.compareAtPrice} onChange={set("compareAtPrice")} style={{ width: "7em" }} /></label>
+                <label className="mb-2 block">Price (₹)<br /><input type="number" inputMode="numeric" min={1} value={draft.basePrice} onChange={set("basePrice")} style={{ width: "7em" }} /></label>
+                <label className="mb-2 block">Original price (₹, optional, shown crossed out)<br /><input type="number" inputMode="numeric" min={1} value={draft.compareAtPrice} onChange={set("compareAtPrice")} style={{ width: "7em" }} /></label>
             </p>
             <p>
-                <label>Packed weight (grams, sent to the courier when booking) <input type="number" min={1} value={draft.weight} onChange={set("weight")} style={{ width: "7em" }} /></label>
-                <label>Colour <input value={draft.color} onChange={set("color")} maxLength={50} /></label>
+                <label className="mb-2 block">Packed weight (grams, sent to the courier when booking)<br /><input type="number" inputMode="numeric" min={1} value={draft.weight} onChange={set("weight")} style={{ width: "7em" }} /></label>
+                <label className="mb-2 block">Colour<br /><input value={draft.color} onChange={set("color")} maxLength={50} /></label>
             </p>
             <p>
                 <label>Photos: one Cloudinary image link per line, main photo first<br />
@@ -196,19 +197,26 @@ function ProductForm({ draft, setDraft, categories, addCategory, isNew }: {
                 </label>
             </p>
             {photos.length > 0 && (
-                <p>
+                <div className="my-3 flex flex-wrap gap-3">
                     {photos.map((url, i) => (
-                        <img key={`${i}-${url}`} src={sized(url, 160)} alt={`Photo ${i + 1} (link not working)`} width={80} height={107}
-                            style={{ display: "inline-block", objectFit: "cover", marginRight: 6, border: "1px solid #ccc" }} />
+                        <div key={`${i}-${url}`} className="w-24 text-center text-sm">
+                            <img src={sized(url, 200)} alt={`Photo ${i + 1} (link not working)`} className="aspect-[2/3] w-full border border-stone bg-sand object-cover" />
+                            {i === 0 ? <span className="block py-1.5 font-medium">Main photo</span> : (
+                                <button type="button" style={{ margin: "4px 0 0", padding: 0, width: "100%" }}
+                                    onClick={() => setPhotos([url, ...photos.filter((_, j) => j !== i)])}>Make main</button>
+                            )}
+                            <button type="button" aria-label={`Remove photo ${i + 1}`} style={{ margin: "4px 0 0", padding: 0, width: "100%" }}
+                                onClick={() => setPhotos(photos.filter((_, j) => j !== i))}>Remove</button>
+                        </div>
                     ))}
-                </p>
+                </div>
             )}
             {isNew && (
                 <p>
                     Sizes and stock (leave a size blank if you don't sell it):<br />
                     {SIZES.map((size) => (
                         <label key={size}>
-                            {size} <input type="number" min={0} value={draft.stock[size] ?? ""} style={{ width: "5em" }}
+                            {size} <input type="number" inputMode="numeric" min={0} value={draft.stock[size] ?? ""} style={{ width: "5em" }}
                                 onChange={(e) => {
                                     const value = e.target.value;
                                     setDraft((prev) => ({ ...prev, stock: { ...prev.stock, [size]: value } }));
@@ -237,6 +245,9 @@ function AdminProducts() {
     const [error, setError] = useState<string | null>(null);
     const [editingId, setEditingId] = useState<string | null>(null);
     const [draft, setDraft] = useState<Draft | null>(null);
+    // The form as it was opened, to know whether anything would be lost.
+    const [opened, setOpened] = useState<Draft | null>(null);
+    const unsaved = draft !== null && JSON.stringify(draft) !== JSON.stringify(opened);
     const [message, setMessage] = useState<{ id: string; text: string } | null>(null);
     const [busy, setBusy] = useState(false);
     const [newSize, setNewSize] = useState({ size: "", stock: "" });
@@ -251,16 +262,27 @@ function AdminProducts() {
                     setCategories(data.categories ?? []);
                 } else setError(data.error ?? "Could not load products");
             })
-            .catch(() => setError("Could not reach the server"));
+            .catch((err) => setError(failureMessage(err)));
     }, [token]);
 
+    // Closing the tab or reloading asks first while the form has changes.
+    useEffect(() => {
+        if (!unsaved) return;
+        const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+        window.addEventListener("beforeunload", ask);
+        return () => window.removeEventListener("beforeunload", ask);
+    }, [unsaved]);
+
     if (!token) return <Navigate to="/admin/login?from=/admin/products" replace />;
-    if (error) return <div className="admin">{error}</div>;
-    if (!products) return <div className="admin">Loading...</div>;
+    if (error || !products) return <AdminPage title="Products" error={error} loading />;
+
+    const mayDiscard = () => !unsaved || window.confirm("Leave without saving? What you changed in the open form will be lost.");
 
     function open(id: string, next: Draft) {
+        if (!mayDiscard()) return;
         setEditingId(id);
         setDraft(next);
+        setOpened(next);
         setMessage(null);
         setNewSize({ size: "", stock: "" });
     }
@@ -268,6 +290,11 @@ function AdminProducts() {
     function close() {
         setEditingId(null);
         setDraft(null);
+        setOpened(null);
+    }
+
+    function cancel() {
+        if (mayDiscard()) close();
     }
 
     function replace(product: AdminProduct) {
@@ -285,8 +312,8 @@ function AdminProducts() {
             const data = await authFetch(path, { method, body: JSON.stringify(body) });
             if (data.error) setMessage({ id, text: data.error });
             else onDone(data);
-        } catch {
-            setMessage({ id, text: "Could not reach the server. Nothing was saved." });
+        } catch (err) {
+            setMessage({ id, text: failureMessage(err, "Could not reach the server. Nothing was saved.") });
         } finally {
             setBusy(false);
         }
@@ -335,15 +362,13 @@ function AdminProducts() {
     const note = (id: string) => message?.id === id && <strong> {message.text}</strong>;
 
     return (
-        <main className="admin">
-            <AdminNav />
-            <h1>Products</h1>
+        <AdminPage title="Products">
             <p>Changes show in the shop straight away. Stock is set on the Stock page.</p>
 
             {products.map((product) => {
                 const missing = SIZES.filter((size) => !product.variants.some((v) => v.size === size));
                 return (
-                    <section key={product.id} style={{ borderTop: "1px solid #ccc", paddingTop: 8, marginTop: 8 }}>
+                    <section key={product.id}>
                         <h2>{product.name}</h2>
                         <p>
                             {product.isActive ? <>On sale · <Link to={`/products/${product.slug}`}>view in shop</Link></> : "Hidden from the shop"}
@@ -356,8 +381,8 @@ function AdminProducts() {
                             <>
                                 <ProductForm draft={draft} setDraft={(update) => setDraft((prev) => prev && update(prev))} categories={categories} addCategory={addCategory} isNew={false} />
                                 <p>
-                                    <button onClick={() => saveEdit(product)} disabled={busy}>Save changes</button>
-                                    <button onClick={close} disabled={busy}>Cancel</button>
+                                    <button className="main" onClick={() => saveEdit(product)} disabled={busy}>Save changes</button>
+                                    <button onClick={cancel} disabled={busy}>Cancel</button>
                                     {note(product.id)}
                                 </p>
                                 {missing.length > 0 && (
@@ -367,7 +392,7 @@ function AdminProducts() {
                                             <option value="">Size</option>
                                             {missing.map((size) => <option key={size} value={size}>{size}</option>)}
                                         </select>
-                                        <label>stock <input type="number" min={0} value={newSize.stock} style={{ width: "5em" }}
+                                        <label>stock <input type="number" inputMode="numeric" min={0} value={newSize.stock} style={{ width: "5em" }}
                                             onChange={(e) => setNewSize((prev) => ({ ...prev, stock: e.target.value }))} /></label>
                                         <button onClick={() => addSize(product)} disabled={busy || !newSize.size}>Add size</button>
                                     </p>
@@ -383,14 +408,14 @@ function AdminProducts() {
                 );
             })}
 
-            <section style={{ borderTop: "1px solid #ccc", paddingTop: 8, marginTop: 8 }}>
+            <section>
                 <h2>Add a product</h2>
                 {editingId === "new" && draft ? (
                     <>
                         <ProductForm draft={draft} setDraft={(update) => setDraft((prev) => prev && update(prev))} categories={categories} addCategory={addCategory} isNew />
                         <p>
-                            <button onClick={saveNew} disabled={busy}>Add product</button>
-                            <button onClick={close} disabled={busy}>Cancel</button>
+                            <button className="main" onClick={saveNew} disabled={busy}>Add product</button>
+                            <button onClick={cancel} disabled={busy}>Cancel</button>
                             {note("new")}
                         </p>
                     </>
@@ -401,7 +426,7 @@ function AdminProducts() {
                     </p>
                 )}
             </section>
-        </main>
+        </AdminPage>
     );
 }
 

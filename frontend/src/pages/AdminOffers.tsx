@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { Navigate } from "react-router-dom"
-import AdminNav from "../components/AdminNav"
-import { authFetch, getToken } from "../lib/api"
+import AdminPage from "../components/AdminPage"
+import { authFetch, failureMessage, getToken } from "../lib/api"
 import type { Offer } from "../lib/offers"
 
 type AdminOffer = Offer & { isActive: boolean };
@@ -22,20 +22,21 @@ function AdminOffers() {
                 if (data.offers) setOffers(data.offers);
                 else setError(data.error ?? "Could not load the offers");
             })
-            .catch(() => setError("Could not reach the server"));
+            .catch((err) => setError(failureMessage(err)));
     }, [token]);
 
     if (!token) return <Navigate to="/admin/login?from=/admin/offers" replace />;
-    if (error) return <div className="admin">{error}</div>;
-    if (!offers) return <div className="admin">Loading...</div>;
+    if (error || !offers) return <AdminPage title="Offers" error={error} loading />;
 
     async function save(offer: AdminOffer, isActive: boolean) {
         setBusyId(offer.id);
         setMessage(null);
         try {
+            // Turning it off always works, whatever is in the box.
+            const typed = isActive || !offer.isActive ? amounts[offer.id] : undefined;
             const data = await authFetch(`/admin/offers/${offer.id}`, {
                 method: "PATCH",
-                body: JSON.stringify({ discount: Number(amounts[offer.id] ?? offer.discount), isActive }),
+                body: JSON.stringify({ discount: Number(typed ?? offer.discount), isActive }),
             });
             if (!data.offer) {
                 setMessage({ id: offer.id, text: data.error ?? "Could not save" });
@@ -44,28 +45,26 @@ function AdminOffers() {
             setOffers((prev) => prev && prev.map((o) => (o.id === offer.id ? data.offer : o)));
             setAmounts((prev) => ({ ...prev, [offer.id]: String(data.offer.discount) }));
             setMessage({ id: offer.id, text: data.offer.isActive ? "Saved. It's on in the shop now." : "Saved. It's off." });
-        } catch {
-            setMessage({ id: offer.id, text: "Could not reach the server. Nothing was saved." });
+        } catch (err) {
+            setMessage({ id: offer.id, text: failureMessage(err, "Could not reach the server. Nothing was saved.") });
         } finally {
             setBusyId(null);
         }
     }
 
     return (
-        <main className="admin">
-            <AdminNav />
-            <h1>Offers</h1>
+        <AdminPage title="Offers">
             <p>An order gets one offer: the biggest one it qualifies for. The saving comes off in the cart by itself, with no code.</p>
 
             {offers.map((offer) => {
                 const amount = amounts[offer.id] ?? String(offer.discount);
                 const busy = busyId === offer.id;
                 return (
-                    <section key={offer.id} data-offer={offer.id} style={{ borderTop: "1px solid #ccc", paddingTop: 8, marginTop: 8 }}>
+                    <section key={offer.id} data-offer={offer.id}>
                         <h2>{offer.name}: {offer.isActive ? "ON" : "off"}</h2>
                         <p>
                             <label>₹ off{" "}
-                                <input type="number" min={1} max={5000} value={amount} disabled={busy}
+                                <input type="number" inputMode="numeric" min={1} max={5000} value={amount} disabled={busy} style={{ width: "6rem" }}
                                     onChange={(e) => setAmounts((prev) => ({ ...prev, [offer.id]: e.target.value }))} />
                             </label>{" "}
                             <button onClick={() => save(offer, offer.isActive)} disabled={busy || amount === String(offer.discount)}>Save amount</button>{" "}
@@ -75,7 +74,7 @@ function AdminOffers() {
                     </section>
                 );
             })}
-        </main>
+        </AdminPage>
     );
 }
 

@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react"
 import { Link } from "react-router-dom"
 import { getGuestCart, updateGuestCartItem, removeFromGuestCart } from "../lib/guestCart"
-import { getToken, authFetch } from "../lib/api"
+import { getToken, authFetch, failureMessage } from "../lib/api"
 import { announceCartChange } from "../lib/cartCount"
 import { bestOffer, offerNudge, possibleOffers } from "../lib/offers"
 import { loadCatalog, useProducts } from "../lib/useProducts"
@@ -44,6 +44,8 @@ type ServerCartItem = {
         product: { categoryId: string; name: string; slug: string; images: string[]; basePrice: number; isActive: boolean };
     };
 };
+
+const LOAD_FAILED = "We couldn't load your cart. Check your connection and try again.";
 
 function stockProblem(stock: number, quantity: number) {
     if (stock <= 0) return "Sold out in this size. Please remove it.";
@@ -114,14 +116,14 @@ function Cart() {
     function reload() {
         return fetchLines()
             .then(setLines)
-            .catch(() => setError("We couldn't load your cart. Check your connection and try again."));
+            .catch((err) => setError(failureMessage(err, LOAD_FAILED)));
     }
 
     useEffect(() => {
         let live = true;
         fetchLines()
             .then((found) => { if (live) setLines(found); })
-            .catch(() => { if (live) setError("We couldn't load your cart. Check your connection and try again."); });
+            .catch((err) => { if (live) setError(failureMessage(err, LOAD_FAILED)); });
         return () => { live = false; };
     }, []);
 
@@ -146,8 +148,8 @@ function Cart() {
                 updateGuestCartItem(line.variantId, newQuantity);
             }
             await reload();
-        } catch {
-            setMessage("We couldn't reach the shop. Check your connection and try again.");
+        } catch (err) {
+            setMessage(failureMessage(err));
         } finally {
             setBusyId(null);
         }
@@ -165,8 +167,8 @@ function Cart() {
                 removeFromGuestCart(line.variantId);
             }
             await reload();
-        } catch {
-            setMessage("We couldn't reach the shop. Check your connection and try again.");
+        } catch (err) {
+            setMessage(failureMessage(err));
         } finally {
             setBusyId(null);
         }

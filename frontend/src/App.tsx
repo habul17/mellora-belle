@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react"
-import { Routes, Route } from "react-router-dom"
+import { Routes, Route, useLocation } from "react-router-dom"
 import Home from "./pages/Home"
 import ProductList from "./pages/ProductList"
 import ProductDetail from "./pages/ProductDetail"
@@ -33,6 +33,8 @@ const AdminSecurity = lazy(() => import("./pages/AdminSecurity"))
 const AdminOffers = lazy(() => import("./pages/AdminOffers"))
 
 function App() {
+  const onAdminPage = useLocation().pathname.startsWith("/admin")
+
   return (
     <div className="flex min-h-svh flex-col">
       <ScrollToTop />
@@ -67,7 +69,7 @@ function App() {
         </Routes>
         </Suspense>
       </div>
-      <Footer />
+      {!onAdminPage && <Footer />}
       <PageViewTracker />
     </div>
   )

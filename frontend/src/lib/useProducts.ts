@@ -1,10 +1,7 @@
 import { useEffect, useState } from "react"
-import { changesMade } from "./api"
-import { fetchCatalog, fetchProduct, ServerDownError } from "./products"
+import { changesMade, DOWN_MESSAGE, ServerDownError } from "./api"
+import { fetchCatalog, fetchProduct } from "./products"
 import type { Catalog, Product } from "./products"
-
-export const DOWN_TITLE = "We'll be back shortly";
-export const DOWN_MESSAGE = "The shop is taking a short break. Please try again in a little while.";
 
 // Moving between the homepage and the shop reuses the list for a minute
 // instead of asking the server again each time.

@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react"
 import type { ReactNode } from "react"
 import { Link, Navigate, useParams } from "react-router-dom"
-import { getToken, authFetch } from "../lib/api"
+import { getToken, authFetch, DOWN_MESSAGE, failureMessage } from "../lib/api"
 import { ORDER_STEPS, RETURN_REASONS, formatDate, formatDateTime, soldOutBeforePayment } from "../lib/orders"
 import type { OrderView } from "../lib/orders"
 import { business, returns } from "../lib/business"
@@ -9,7 +9,7 @@ import { formatPrice } from "../lib/format"
 import { sized } from "../lib/images"
 import { usePageTitle } from "../lib/usePageTitle"
 import { inputClass, linkClass } from "../lib/styles"
-import { Button, ButtonLink, Container, EmptyState, Field, Notice, PageLoading } from "../components/ui"
+import { Button, ButtonLink, Container, EmptyState, ErrorState, Field, Notice, PageLoading } from "../components/ui"
 import { CheckIcon } from "../components/icons"
 import StatusBadge from "../components/StatusBadge"
 
@@ -29,13 +29,14 @@ function OrderDetail() {
                 if (data.order) setOrder(data.order);
                 else setError(data.error === "Order not found" ? "We couldn't find that order." : data.error ?? "Could not load this order");
             })
-            .catch(() => setError("We couldn't reach the shop. Check your connection and try again."));
+            .catch((err) => setError(failureMessage(err)));
     }, [token, id]);
 
     if (!token) {
         return <Navigate to={`/login?from=/orders/${id}`} replace />;
     }
 
+    if (error === DOWN_MESSAGE) return <ErrorState message={error} />;
     if (error) {
         return (
             <EmptyState title="Something went wrong" action={<ButtonLink to="/orders">See all your orders</ButtonLink>}>
@@ -86,9 +87,6 @@ function OrderDetail() {
                         </ol>
                     )}
 
-                    {order.cancelUntil && <CancelForm order={order} onChange={setOrder} />}
-                    {order.returnUntil && <ReturnForm order={order} onChange={setOrder} />}
-
                     {shipped && (
                         <Card title="Tracking">
                             <p>
@@ -137,6 +135,9 @@ function OrderDetail() {
                             </p>
                         </Card>
                     </div>
+
+                    {order.cancelUntil && <CancelForm order={order} onChange={setOrder} />}
+                    {order.returnUntil && <ReturnForm order={order} onChange={setOrder} />}
 
                     <p className="text-sm text-muted">
                         Need help with this order? <Link to="/contact" className={linkClass}>Contact us</Link> and mention
@@ -225,8 +226,8 @@ function CancelForm({ order, onChange }: FormProps) {
             const data = await authFetch(`/orders/${order.id}/cancel`, { method: "POST", body: JSON.stringify({ reason }) });
             if (data.order) onChange(data.order);
             else setMessage(data.error ?? "Something went wrong");
-        } catch {
-            setMessage("Could not reach the server. Please try again.");
+        } catch (err) {
+            setMessage(failureMessage(err));
         } finally {
             setBusy(false);
         }
@@ -262,8 +263,8 @@ function ReturnForm({ order, onChange }: FormProps) {
             const data = await authFetch(`/orders/${order.id}/return`, { method: "POST", body: JSON.stringify({ reason, details }) });
             if (data.order) onChange(data.order);
             else setMessage(data.error ?? "Something went wrong");
-        } catch {
-            setMessage("Could not reach the server. Please try again.");
+        } catch (err) {
+            setMessage(failureMessage(err));
         } finally {
             setBusy(false);
         }

@@ -1,27 +1,26 @@
 import { NavLink } from "react-router-dom"
 
+// The daily job first.
 const LINKS = [
+    { to: "/admin/orders", label: "Orders" },
     { to: "/admin", label: "Stock" },
     { to: "/admin/products", label: "Products" },
     { to: "/admin/offers", label: "Offers" },
     { to: "/admin/reels", label: "Reels" },
-    { to: "/admin/orders", label: "Orders" },
     { to: "/admin/security", label: "Security" },
 ];
 
-// The admin pages' own menu (they aren't linked from the shop).
+// The admin pages' own menu. All six fit across a phone, on two rows.
 function AdminNav() {
     return (
-        <p>
-            {LINKS.map((link, i) => (
-                <span key={link.to}>
-                    {i > 0 && " · "}
-                    <NavLink to={link.to} end style={({ isActive }) => (isActive ? { fontWeight: 600, textDecoration: "none", color: "inherit" } : undefined)}>
-                        {link.label}
-                    </NavLink>
-                </span>
+        <div className="mb-6 grid grid-cols-3 border-t border-l border-stone bg-white sm:grid-cols-6">
+            {LINKS.map((link) => (
+                <NavLink key={link.to} to={link.to} end style={({ isActive }) => (isActive ? { fontWeight: 600 } : undefined)}
+                    className={({ isActive }) => `flex h-11 items-center justify-center border-r border-b border-stone text-ink no-underline ${isActive ? "bg-plum-soft text-plum" : "hover:bg-sand"}`}>
+                    {link.label}
+                </NavLink>
             ))}
-        </p>
+        </div>
     );
 }
 

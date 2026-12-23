@@ -1,11 +1,12 @@
 import { useState } from "react"
 import type { FormEvent } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
-import { API } from "../lib/api"
+import { API, failureMessage } from "../lib/api"
 import { finishLogin, safeRedirect } from "../lib/account"
 import AccountShell from "../components/AccountShell"
 import { Button, Field, Notice } from "../components/ui"
 import { inputClass, linkClass } from "../lib/styles"
+import { onlyDigits } from "../lib/typed"
 import { usePageTitle } from "../lib/usePageTitle"
 
 // The shop admin's login: email, password and (once it's on) the code from the
@@ -50,9 +51,9 @@ function AdminLogin() {
             }
 
             await finishLogin(data.accessToken);
-            navigate(from ? safeRedirect(from) : "/admin");
-        } catch {
-            setMessage("We couldn't reach the shop. Check your connection and try again.");
+            navigate(from ? safeRedirect(from) : "/admin/orders");
+        } catch (err) {
+            setMessage(failureMessage(err));
         } finally {
             setSubmitting(false);
         }
@@ -75,7 +76,7 @@ function AdminLogin() {
                 {needs2FA && (
                     <Field label="2FA code" hint="The 6-digit code from your authenticator app.">
                         <input type="text" inputMode="numeric" autoComplete="one-time-code" className={inputClass}
-                            value={totpCode} onChange={(e) => setTotpCode(e.target.value)} />
+                            value={totpCode} autoFocus onChange={(e) => setTotpCode(onlyDigits(e.target.value, 6))} />
                     </Field>
                 )}
 

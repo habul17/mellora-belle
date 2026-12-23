@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react"
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom"
-import { getToken, logOut, authFetchQuiet } from "../lib/api"
+import { getToken, isAdmin, logOut, authFetchQuiet } from "../lib/api"
 import { getGuestCart } from "../lib/guestCart"
 import { onCartChange } from "../lib/cartCount"
 import { containerClass } from "../lib/styles"
@@ -45,6 +45,8 @@ function Header() {
     const location = useLocation();
     const navigate = useNavigate();
     const loggedIn = getToken() !== null;
+    const admin = loggedIn && isAdmin();
+    const onAdminPage = location.pathname.startsWith("/admin");
     const count = useCartCount(loggedIn);
     const [menuOpen, setMenuOpen] = useState(false);
     const [menuPath, setMenuPath] = useState(location.pathname);
@@ -59,7 +61,12 @@ function Header() {
         if (!menuOpen) return;
         const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); };
         document.addEventListener("keydown", onKey);
-        return () => document.removeEventListener("keydown", onKey);
+        // The page behind the menu stays still.
+        document.body.style.overflow = "hidden";
+        return () => {
+            document.removeEventListener("keydown", onKey);
+            document.body.style.overflow = "";
+        };
     }, [menuOpen]);
 
     async function handleLogOut() {
@@ -70,9 +77,11 @@ function Header() {
 
     return (
         <>
-            <p className="bg-ink px-4 py-2 text-center text-[11px] tracking-[0.18em] text-ivory uppercase">
-                Free shipping across India on {shipping.freeFromItems}+ items
-            </p>
+            {!onAdminPage && (
+                <p className="bg-ink px-4 py-2 text-center text-[11px] tracking-[0.18em] text-ivory uppercase">
+                    Free shipping across India on {shipping.freeFromItems}+ items
+                </p>
+            )}
 
             <header className="sticky top-0 z-40 border-b border-stone bg-ivory/95 backdrop-blur">
                 <div className={`${containerClass} grid h-16 grid-cols-[1fr_auto_1fr] items-center sm:h-20`}>
@@ -93,6 +102,7 @@ function Header() {
                         <nav className="hidden items-center gap-6 lg:flex">
                             {loggedIn ? (
                                 <>
+                                    {admin && <NavLink to="/admin/orders" className={navLinkClass}>Admin</NavLink>}
                                     <NavLink to="/orders" className={navLinkClass}>My orders</NavLink>
                                     <button type="button" onClick={handleLogOut} className={navLinkClass({ isActive: false })}>
                                         Log out
@@ -102,8 +112,8 @@ function Header() {
                                 <NavLink to="/login" className={navLinkClass}>Log in</NavLink>
                             )}
                         </nav>
-                        <Link to={loggedIn ? "/orders" : "/login"} className="p-1 lg:hidden"
-                            aria-label={loggedIn ? "My orders" : "Log in"}>
+                        <Link to={admin ? "/admin/orders" : loggedIn ? "/orders" : "/login"} className="p-1 lg:hidden"
+                            aria-label={admin ? "Admin" : loggedIn ? "My orders" : "Log in"}>
                             <UserIcon />
                         </Link>
                         <Link to="/cart" className="relative -mr-1 p-1" aria-label={`Cart, ${count} ${count === 1 ? "item" : "items"}`}>
@@ -133,6 +143,7 @@ function Header() {
                             <Link to="/shop">Shop all</Link>
                             <Link to="/cart">Cart{count > 0 && ` (${count})`}</Link>
                             {loggedIn && <Link to="/orders">My orders</Link>}
+                            {admin && <Link to="/admin/orders">Admin</Link>}
                             <Link to="/contact">Contact</Link>
                         </div>
                         <div className="mt-auto border-t border-stone pt-5 text-sm">

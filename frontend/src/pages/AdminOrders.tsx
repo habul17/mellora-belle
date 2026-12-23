@@ -1,9 +1,11 @@
 import { useState, useEffect, useRef } from "react"
 import { Link, Navigate } from "react-router-dom"
-import { getToken, authFetch, authDownload } from "../lib/api"
+import { getToken, authFetch, authDownload, failureMessage } from "../lib/api"
+import { formatPrice } from "../lib/format"
+import { sized } from "../lib/images"
 import { statusLabel, formatDate, formatDateTime, courierProblem } from "../lib/orders"
 import type { AdminOrderView, OrderStatus } from "../lib/orders"
-import AdminNav from "../components/AdminNav"
+import AdminPage from "../components/AdminPage"
 
 // Tabs across the top, each a filter over the same list.
 const VIEWS: { key: string; label: string; matches: (order: AdminOrderView) => boolean }[] = [
@@ -31,7 +33,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 function sales(orders: AdminOrderView[], days: number) {
     const recent = orders.filter((o) => o.paidAt && Date.now() - Date.parse(o.paidAt) < days * DAY_MS);
     const revenue = recent.reduce((sum, o) => sum + o.totalAmount - (o.refundAmount ?? 0), 0);
-    return `${recent.length} ${recent.length === 1 ? "order" : "orders"}, ₹${revenue.toLocaleString("en-IN")}`;
+    return `${recent.length} ${recent.length === 1 ? "order" : "orders"}, ${formatPrice(revenue)}`;
 }
 
 type ShipForm = { courierName: string; trackingNumber: string; trackingUrl: string };
@@ -41,6 +43,22 @@ type RefundForm = { amount: string; reference: string };
 // again every few seconds, up to this many times.
 const POLL_MS = 4000;
 const MAX_POLLS = 30;
+
+// A list older than this is fetched again when the page comes back into view.
+const STALE_MS = 2 * 60 * 1000;
+
+// Until when the customer may still cancel, or null once they can't.
+function cancelWindow(order: AdminOrderView) {
+    if (!order.cancelUntil || Date.parse(order.cancelUntil) <= Date.now()) return null;
+    return new Date(order.cancelUntil).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+}
+
+// By order number, name, phone, email or tracking number.
+function found(order: AdminOrderView, search: string) {
+    const wanted = search.trim().toLowerCase().replace(/^#/, "");
+    return !wanted || [String(order.number), order.address.fullName, order.address.phone, order.customerEmail, order.trackingNumber ?? "", order.shipment?.awb ?? ""]
+        .some((text) => text.toLowerCase().includes(wanted));
+}
 
 function shipmentUnderWay(order: AdminOrderView) {
     const s = order.shipment;
@@ -130,6 +148,8 @@ function AdminOrders() {
     // Success goes at the top: a moved order leaves the current tab at once.
     const [notice, setNotice] = useState("");
     const [busyId, setBusyId] = useState<string | null>(null);
+    const [search, setSearch] = useState("");
+    const loadedAt = useRef(0);
 
     useEffect(() => {
         if (!token) return;
@@ -140,12 +160,13 @@ function AdminOrders() {
                     setError(data.error ?? "Could not load orders");
                     return;
                 }
+                loadedAt.current = Date.now();
                 setOrders(data.orders);
                 setShiprocket(Boolean(data.shiprocket));
                 // A customer waiting on an answer comes first.
                 if (data.orders.some(VIEWS[0]!.matches)) setView("requests");
             })
-            .catch(() => setError("Could not reach the server"));
+            .catch((err) => setError(failureMessage(err)));
     }, [token]);
 
     const underWay = orders?.some(shipmentUnderWay) ?? false;
@@ -163,12 +184,26 @@ function AdminOrders() {
         return () => clearTimeout(timer);
     }, [underWay, orders]);
 
+    // Coming back to a page left open on the phone: show today's orders, not
+    // the ones from when it was opened.
+    useEffect(() => {
+        if (!token) return;
+        const refresh = () => {
+            if (document.visibilityState !== "visible" || !loadedAt.current || Date.now() - loadedAt.current < STALE_MS) return;
+            loadedAt.current = Date.now();
+            authFetch("/admin/orders")
+                .then((data) => { if (data.orders) setOrders(data.orders); })
+                .catch(() => { /* the list stays as it was */ });
+        };
+        document.addEventListener("visibilitychange", refresh);
+        return () => document.removeEventListener("visibilitychange", refresh);
+    }, [token]);
+
     if (!token) {
         return <Navigate to="/admin/login?from=/admin/orders" replace />;
     }
 
-    if (error) return <div className="admin">{error}</div>;
-    if (!orders) return <div className="admin">Loading...</div>;
+    if (error || !orders) return <AdminPage title="Orders" error={error} loading />;
 
     // Filled in from the Shiprocket booking when there is one.
     function shipFormFor(order: AdminOrderView): ShipForm {
@@ -204,8 +239,8 @@ function AdminOrders() {
             } else {
                 setErrors((prev) => ({ ...prev, [order.id]: data.error ?? "Something went wrong" }));
             }
-        } catch {
-            setErrors((prev) => ({ ...prev, [order.id]: "Could not reach the server" }));
+        } catch (err) {
+            setErrors((prev) => ({ ...prev, [order.id]: failureMessage(err, "Could not reach the server. Check the order before trying again.") }));
         } finally {
             setBusyId(null);
         }
@@ -213,6 +248,10 @@ function AdminOrders() {
 
     function moveTo(order: AdminOrderView, status: OrderStatus) {
         if (status === "DELIVERED" && !window.confirm(`Mark order #${order.number} as delivered? This can't be undone.`)) {
+            return;
+        }
+        const canCancelUntil = status === "PACKED" ? cancelWindow(order) : null;
+        if (canCancelUntil && !window.confirm(`The customer can still cancel until ${canCancelUntil}.${shiprocket ? " Packing books the courier now." : ""} Pack order #${order.number} anyway?`)) {
             return;
         }
         const done = status === "PACKED" && shiprocket
@@ -267,32 +306,36 @@ function AdminOrders() {
     }
 
     const current = VIEWS.find((v) => v.key === view) ?? VIEWS[0]!;
-    const visible = orders.filter(current.matches);
+    const visible = orders.filter((o) => current.matches(o) && (view !== "all" || found(o, search)));
+    // Empty tabs only get in the way. The one being looked at stays.
+    const tabs = VIEWS.map((v) => ({ ...v, count: orders.filter(v.matches).length }))
+        .filter((v) => v.count > 0 || v.key === view || v.key === "to-pack" || v.key === "all");
 
     return (
-        <main className="admin">
-            <AdminNav />
-            <h1>Orders</h1>
+        <AdminPage title="Orders">
             <p>
                 Last 7 days: {sales(orders, 7)} · Last 30 days: {sales(orders, 30)} (after refunds).
                 Visitor numbers are in Google Analytics.
             </p>
 
-            <p>
-                <button onClick={downloadOrders}>Download all orders (Excel)</button> It has customers' addresses, so keep it private.
-            </p>
-
             <nav>
-                {VIEWS.map((v) => (
-                    <button key={v.key} onClick={() => setView(v.key)} disabled={v.key === view} style={{ marginRight: 8 }}>
-                        {v.label} ({orders.filter(v.matches).length})
+                {tabs.map((v) => (
+                    <button key={v.key} onClick={() => setView(v.key)} disabled={v.key === view}>
+                        {v.label} ({v.count})
                     </button>
                 ))}
             </nav>
 
-            {notice && <p><strong>{notice}</strong></p>}
+            {notice && <p role="status" className="border border-olive/30 bg-olive-soft px-4 py-3 text-olive"><strong>{notice}</strong></p>}
 
-            {visible.length === 0 && <p>Nothing here.</p>}
+            {view === "all" && orders.length > 0 && (
+                <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} className="mt-2 w-full sm:w-96"
+                    placeholder="Name, phone or order number" aria-label="Search orders" />
+            )}
+
+            {visible.length === 0 && (
+                <p>{view === "to-pack" ? "Nothing to pack. You're all caught up." : view === "all" && search ? "No order matches that." : "Nothing here."}</p>
+            )}
 
             {visible.map((order) => {
                 const form = shipFormFor(order);
@@ -301,22 +344,29 @@ function AdminOrders() {
                 const openRequest = order.status === "CANCELLATION_REQUESTED" || order.status === "RETURN_REQUESTED";
 
                 return (
-                    <section key={order.id} style={{ borderTop: "1px solid #ccc", marginTop: 16 }}>
+                    <section key={order.id}>
                         <h2>Order #{order.number} — {statusLabel(order)}</h2>
                         <p>
-                            Paid {order.paidAt ? formatDate(order.paidAt) : "-"} · ₹{order.totalAmount}
-                            {" "}(₹{order.subtotal}{order.discount > 0 && ` − ₹${order.discount} offer`} + ₹{order.shippingCost} shipping) ·
-                            Razorpay payment {order.razorpayPaymentId ?? "-"}
+                            Paid {order.paidAt ? formatDateTime(order.paidAt) : "-"} · <strong>{formatPrice(order.totalAmount)}</strong>
+                            {" "}({formatPrice(order.subtotal)}{order.discount > 0 && ` − ${formatPrice(order.discount)} offer`}{order.shippingCost > 0 ? ` + ${formatPrice(order.shippingCost)} shipping` : ", free shipping"})
+                            <span className="block text-xs text-muted">Razorpay payment {order.razorpayPaymentId ?? "-"}</span>
                         </p>
 
-                        <ul>
+                        {/* The photo, the size and how many: what to take off the shelf. */}
+                        <div className="my-3 space-y-2">
                             {order.items.map((item) => (
-                                <li key={item.id}>{item.productName} — size {item.size} × {item.quantity}</li>
+                                <div key={item.id} className="flex items-center gap-3">
+                                    {item.image
+                                        ? <img src={sized(item.image, 160)} alt="" loading="lazy" className="aspect-[2/3] w-12 shrink-0 bg-sand object-cover" />
+                                        : <span className="aspect-[2/3] w-12 shrink-0 bg-sand" />}
+                                    <span>{item.productName}<br /><strong>Size {item.size} × {item.quantity}</strong></span>
+                                </div>
                             ))}
-                        </ul>
+                        </div>
 
                         <p>
-                            {order.address.fullName} · {order.address.phone} · {order.customerEmail}<br />
+                            <strong>{order.address.fullName}</strong><br />
+                            <a href={`tel:+91${order.address.phone}`}>{order.address.phone}</a> · <a href={`mailto:${order.customerEmail}`} className="break-all">{order.customerEmail}</a><br />
                             {order.address.addressLine1}
                             {order.address.addressLine2 && `, ${order.address.addressLine2}`},{" "}
                             {order.address.city}, {order.address.state} {order.address.pincode}
@@ -355,7 +405,10 @@ function AdminOrders() {
                         )}
 
                         {order.status === "PAID" && (
-                            <button disabled={busy} onClick={() => moveTo(order, "PACKED")}>Mark as packed</button>
+                            <>
+                                {cancelWindow(order) && <p>The customer can cancel until {cancelWindow(order)}, so it's best to pack after that.</p>}
+                                <button className={cancelWindow(order) ? "" : "main"} disabled={busy} onClick={() => moveTo(order, "PACKED")}>Mark as packed</button>
+                            </>
                         )}
 
                         {order.status === "PACKED" && (
@@ -380,7 +433,7 @@ function AdminOrders() {
                         )}
 
                         {order.status === "SHIPPED" && (
-                            <button disabled={busy} onClick={() => moveTo(order, "DELIVERED")}>Mark as delivered</button>
+                            <button className="main" disabled={busy} onClick={() => moveTo(order, "DELIVERED")}>Mark as delivered</button>
                         )}
 
                         {order.status === "RETURNED" && (
@@ -396,12 +449,12 @@ function AdminOrders() {
                                 <p>
                                     <label>
                                         Amount refunded (₹)
-                                        <input type="number" min={1} max={order.totalAmount} value={refund.amount}
+                                        <input type="number" inputMode="numeric" min={1} max={order.totalAmount} value={refund.amount}
                                             onChange={(e) => updateRefundForm(order, "amount", e.target.value)} />
                                     </label>
                                     <input placeholder="Razorpay refund ID (optional, rfnd_...)" value={refund.reference} maxLength={100}
                                         onChange={(e) => updateRefundForm(order, "reference", e.target.value)} />
-                                    <button disabled={busy} onClick={() => markRefunded(order)}>Mark as refunded and email the customer</button>
+                                    <button className="main" disabled={busy} onClick={() => markRefunded(order)}>Mark as refunded and email the customer</button>
                                 </p>
                                 {order.status === "RETURNED" && (
                                     <p>
@@ -416,16 +469,21 @@ function AdminOrders() {
 
                         {order.refundedAt && (
                             <p>
-                                Refunded ₹{order.refundAmount} on {formatDate(order.refundedAt)}
+                                Refunded {formatPrice(order.refundAmount ?? 0)} on {formatDate(order.refundedAt)}
                                 {order.refundReference && <> · {order.refundReference}</>}
                             </p>
                         )}
 
-                        {errors[order.id] && <p>{errors[order.id]}</p>}
+                        {errors[order.id] && <p role="alert" className="text-rust"><strong>{errors[order.id]}</strong></p>}
                     </section>
                 );
             })}
-        </main>
+
+            <p className="mt-8">
+                <button onClick={downloadOrders}>Download all orders (Excel)</button><br />
+                <span className="text-xs text-muted">It has customers' addresses, so keep it private.</span>
+            </p>
+        </AdminPage>
     );
 }
 

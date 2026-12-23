@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react"
 import type { FormEvent } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
-import { API } from "../lib/api"
+import { API, failureMessage } from "../lib/api"
 import { finishLogin, safeRedirect } from "../lib/account"
 import AccountShell from "../components/AccountShell"
 import { Button, Field, Notice } from "../components/ui"
 import { inputClass, linkClass } from "../lib/styles"
+import { emailSuggestion, onlyDigits } from "../lib/typed"
 import { usePageTitle } from "../lib/usePageTitle"
 
 // Customers log in with a 6-digit code we email them: no password to
@@ -23,6 +24,10 @@ function Login() {
     const [resent, setResent] = useState(false);
     const [message, setMessage] = useState("");
     const [submitting, setSubmitting] = useState(false);
+    // The email is only questioned once they've finished typing it.
+    const [emailTyped, setEmailTyped] = useState(false);
+    const suggestion = emailTyped ? emailSuggestion(email) : null;
+    const checkingCode = useRef(false);
     const codeInput = useRef<HTMLInputElement>(null);
 
     // Straight to the code box once it appears, and again after a new code.
@@ -57,8 +62,8 @@ function Login() {
             setCode("");
             setCodeSent(true);
             setResent(again);
-        } catch {
-            setMessage("We couldn't reach the shop. Check your connection and try again.");
+        } catch (err) {
+            setMessage(failureMessage(err));
         } finally {
             setSubmitting(false);
         }
@@ -69,8 +74,10 @@ function Login() {
         await sendCode(false);
     }
 
-    async function handleCode(e: FormEvent) {
-        e.preventDefault();
+    async function checkCode(code: string) {
+        // The sixth digit and a tap on the button can come at the same moment.
+        if (checkingCode.current) return;
+        checkingCode.current = true;
         setSubmitting(true);
         setMessage("");
         setResent(false);
@@ -85,11 +92,19 @@ function Login() {
 
             await finishLogin(data.accessToken);
             navigate(safeRedirect(from));
-        } catch {
-            setMessage("We couldn't reach the shop. Check your connection and try again.");
+        } catch (err) {
+            setMessage(failureMessage(err));
         } finally {
+            checkingCode.current = false;
             setSubmitting(false);
         }
+    }
+
+    // The last digit typed, pasted or filled in by the phone logs them in.
+    function typeCode(value: string) {
+        const next = onlyDigits(value, 6);
+        setCode(next);
+        if (next.length === 6 && next !== code) checkCode(next);
     }
 
     function changeEmail() {
@@ -104,13 +119,16 @@ function Login() {
             <AccountShell title="Check your email" intro={
                 <p>We sent a 6-digit code to <span className="text-ink">{email}</span>. It works for 10 minutes.</p>
             }>
+                {emailSuggestion(email) && (
+                    <Notice>Is that email right? <button type="button" onClick={() => { changeEmail(); setEmail(emailSuggestion(email)!); }} className={linkClass}>Use {emailSuggestion(email)}</button></Notice>
+                )}
                 {resent && !message && <Notice tone="success">We sent a new code. Use the one in the newest email.</Notice>}
 
-                <form onSubmit={handleCode} className="space-y-5">
+                <form onSubmit={(e) => { e.preventDefault(); checkCode(code); }} className="space-y-5">
                     <Field label="Code">
                         <input type="text" inputMode="numeric" autoComplete="one-time-code" required ref={codeInput}
-                            pattern="[0-9]{6}" maxLength={6} className={`${inputClass} tracking-[0.4em]`}
-                            value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} />
+                            pattern="[0-9]{6}" title="Enter the 6-digit code" className={`${inputClass} tracking-[0.4em]`}
+                            value={code} onChange={(e) => typeCode(e.target.value)} />
                     </Field>
 
                     {message && <Notice tone="error">{message}</Notice>}
@@ -138,8 +156,11 @@ function Login() {
             <form onSubmit={handleEmail} className="space-y-5">
                 <Field label="Email">
                     <input type="email" autoComplete="email" required className={inputClass}
-                        value={email} onChange={(e) => setEmail(e.target.value)} />
+                        value={email} onChange={(e) => { setEmail(e.target.value); setEmailTyped(false); }} onBlur={() => setEmailTyped(true)} />
                 </Field>
+                {suggestion && (
+                    <p className="text-sm">Did you mean <button type="button" onClick={() => setEmail(suggestion)} className={`text-plum ${linkClass}`}>{suggestion}</button>?</p>
+                )}
 
                 {message && <Notice tone="error">{message}</Notice>}
 

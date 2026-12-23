@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react"
 import type { FormEvent } from "react"
 import { Link, Navigate } from "react-router-dom"
-import { getToken, authFetch } from "../lib/api"
+import { getToken, authFetch, failureMessage } from "../lib/api"
 import { loadRazorpay } from "../lib/razorpay"
 import { announceCartChange } from "../lib/cartCount"
 import { INDIAN_STATES } from "../lib/indianStates"
@@ -11,8 +11,10 @@ import { usePageTitle } from "../lib/usePageTitle"
 import { trackBeginCheckout, trackPurchase } from "../lib/analytics"
 import type { TrackedItem } from "../lib/analytics"
 import type { OrderView } from "../lib/orders"
-import { returns, shipping } from "../lib/business"
+import { returns } from "../lib/business"
 import { bestOffer } from "../lib/offers"
+import { shippingEstimate, stateForPincode } from "../lib/pincode"
+import { cleanPhone, onlyDigits } from "../lib/typed"
 import { useProducts } from "../lib/useProducts"
 import { inputClass, linkClass } from "../lib/styles"
 import { Button, ButtonLink, Container, EmptyState, ErrorState, Field, Notice, PageHeader, PageLoading, Spinner } from "../components/ui"
@@ -62,8 +64,6 @@ type RazorpayConstructor = new (options: object) => RazorpayWindow;
 const toTracked = (line: SummaryLine): TrackedItem =>
     ({ id: line.productId, name: line.name, price: line.price, quantity: line.quantity, size: line.size });
 
-const NETWORK_ERROR = "We couldn't reach the shop. Check your connection and try again.";
-
 function Checkout() {
     usePageTitle("Checkout");
     const token = getToken();
@@ -71,6 +71,8 @@ function Checkout() {
     const [lines, setLines] = useState<SummaryLine[] | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [address, setAddress] = useState<Address>(EMPTY_ADDRESS);
+    // The state last filled in from a pincode, so a corrected pincode corrects it.
+    const [filledState, setFilledState] = useState("");
     const [order, setOrder] = useState<Order | null>(null);
     const [message, setMessage] = useState("");
     const [submitting, setSubmitting] = useState(false);
@@ -103,7 +105,7 @@ function Checkout() {
                 setLines(found);
                 if (found.length > 0) trackBeginCheckout(found.map(toTracked));
             })
-            .catch(() => { if (live) setLoadError(NETWORK_ERROR); });
+            .catch((err) => { if (live) setLoadError(failureMessage(err)); });
 
         // A returning customer starts with the address from their last order.
         authFetch("/orders")
@@ -127,6 +129,18 @@ function Checkout() {
         setAddress((current) => ({ ...current, [field]: value }));
     }
 
+    // Fills in the state too, unless they already chose a different one.
+    function updatePincode(value: string) {
+        const pincode = onlyDigits(value, 6);
+        setAddress((current) => {
+            const ours = current.state === "" || current.state === filledState;
+            const state = stateForPincode(pincode);
+            return { ...current, pincode, ...(ours && state && { state }) };
+        });
+        const state = stateForPincode(pincode);
+        if (state) setFilledState(state);
+    }
+
     async function handleSubmit(e: FormEvent) {
         e.preventDefault();
         setSubmitting(true);
@@ -142,8 +156,8 @@ function Checkout() {
 
             setOrder(data.order);
             window.scrollTo(0, 0);
-        } catch {
-            setMessage(NETWORK_ERROR);
+        } catch (err) {
+            setMessage(failureMessage(err));
         } finally {
             setSubmitting(false);
         }
@@ -166,9 +180,9 @@ function Checkout() {
         let data;
         try {
             data = await authFetch(`/orders/${order.id}/payment`, { method: "POST" });
-        } catch {
+        } catch (err) {
             setPaying(false);
-            setMessage(NETWORK_ERROR);
+            setMessage(failureMessage(err));
             return;
         }
 
@@ -267,7 +281,7 @@ function Checkout() {
         );
     }
 
-    const summary = <OrderSummary lines={lines} order={order} />;
+    const summary = <OrderSummary lines={lines} order={order} pincode={address.pincode} />;
 
     if (order) {
         return (
@@ -339,7 +353,8 @@ function Checkout() {
                         </Field>
                         <Field label="Phone" hint="10 digits. The courier calls this number." className="sm:col-span-2">
                             <input className={inputClass} type="tel" inputMode="numeric" autoComplete="tel-national" required
-                                maxLength={10} value={address.phone} onChange={(e) => update("phone", e.target.value.replace(/\D/g, ""))} />
+                                pattern="[6-9][0-9]{9}" title="Enter a 10-digit mobile number"
+                                value={address.phone} onChange={(e) => update("phone", cleanPhone(e.target.value))} />
                         </Field>
                         <Field label="Address" className="sm:col-span-2">
                             <input className={inputClass} autoComplete="address-line1" required placeholder="House number, street"
@@ -349,13 +364,14 @@ function Checkout() {
                             <input className={inputClass} autoComplete="address-line2"
                                 value={address.addressLine2} onChange={(e) => update("addressLine2", e.target.value)} />
                         </Field>
+                        <Field label="Pincode">
+                            <input className={inputClass} inputMode="numeric" autoComplete="postal-code" required
+                                pattern="[1-9][0-9]{5}" title="Enter a 6-digit pincode"
+                                value={address.pincode} onChange={(e) => updatePincode(e.target.value)} />
+                        </Field>
                         <Field label="City">
                             <input className={inputClass} autoComplete="address-level2" required
                                 value={address.city} onChange={(e) => update("city", e.target.value)} />
-                        </Field>
-                        <Field label="Pincode">
-                            <input className={inputClass} inputMode="numeric" autoComplete="postal-code" required maxLength={6}
-                                value={address.pincode} onChange={(e) => update("pincode", e.target.value.replace(/\D/g, ""))} />
                         </Field>
                         <Field label="State" className="sm:col-span-2">
                             <select className={inputClass} autoComplete="address-level1" required
@@ -402,7 +418,7 @@ function Steps({ current }: { current: 1 | 2 }) {
     );
 }
 
-function OrderSummary({ lines, order }: { lines: SummaryLine[]; order: Order | null }) {
+function OrderSummary({ lines, order, pincode }: { lines: SummaryLine[]; order: Order | null; pincode: string }) {
     const subtotal = order?.subtotal ?? lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
     const { offers } = useProducts();
     // Before the order exists it's our own sum; after, it's what is charged.
@@ -410,7 +426,9 @@ function OrderSummary({ lines, order }: { lines: SummaryLine[]; order: Order | n
     const offer = order
         ? order.discount > 0 ? { name: order.offerName, discount: order.discount } : null
         : estimate;
-    const freeShipping = lines.reduce((sum, line) => sum + line.quantity, 0) >= shipping.freeFromItems;
+    // Null until a pincode says what shipping costs.
+    const shippingCost = order ? order.shippingCost : shippingEstimate(pincode, lines.reduce((sum, line) => sum + line.quantity, 0));
+    const total = order ? order.totalAmount : shippingCost === null ? null : subtotal - (offer?.discount ?? 0) + shippingCost;
 
     return (
         <>
@@ -447,14 +465,14 @@ function OrderSummary({ lines, order }: { lines: SummaryLine[]; order: Order | n
                 )}
                 <div className="flex justify-between">
                     <dt>Shipping</dt>
-                    <dd className={order || freeShipping ? "" : "text-muted"}>
-                        {order ? (order.shippingCost ? formatPrice(order.shippingCost) : "Free") : freeShipping ? "Free" : "Next step"}
+                    <dd className={shippingCost === null ? "text-muted" : ""}>
+                        {shippingCost === null ? "Enter your pincode" : shippingCost === 0 ? "Free" : formatPrice(shippingCost)}
                     </dd>
                 </div>
-                {order && (
+                {total !== null && (
                     <div className="flex justify-between border-t border-stone pt-3 text-base font-medium">
                         <dt>Total</dt>
-                        <dd>{formatPrice(order.totalAmount)}</dd>
+                        <dd>{formatPrice(total)}</dd>
                     </div>
                 )}
             </dl>

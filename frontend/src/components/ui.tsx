@@ -3,7 +3,7 @@ import type { ButtonHTMLAttributes, ReactNode } from "react"
 import { Link } from "react-router-dom"
 import { buttonClass, containerClass, eyebrowClass } from "../lib/styles"
 import { business } from "../lib/business"
-import { DOWN_MESSAGE, DOWN_TITLE } from "../lib/useProducts"
+import { DOWN_MESSAGE, DOWN_TITLE } from "../lib/api"
 import type { ButtonVariant } from "../lib/styles"
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant };

@@ -1,12 +1,12 @@
 import { useState, useEffect, useRef } from "react"
-import type { ReactNode } from "react"
+import type { ReactNode, RefObject } from "react"
 import { Link, useParams } from "react-router-dom"
 import { addToGuestCart } from "../lib/guestCart"
-import { getToken, authFetch } from "../lib/api"
+import { getToken, authFetch, DOWN_MESSAGE, ServerDownError } from "../lib/api"
 import { announceCartChange } from "../lib/cartCount"
-import { bySize, isSoldOut, ServerDownError } from "../lib/products"
+import { bySize, isSoldOut } from "../lib/products"
 import type { Product } from "../lib/products"
-import { DOWN_MESSAGE, loadProduct, useProducts } from "../lib/useProducts"
+import { loadProduct, useProducts } from "../lib/useProducts"
 import { possibleOffers } from "../lib/offers"
 import { ProductGrid } from "../components/ProductCard"
 import { formatPrice, percentOff } from "../lib/format"
@@ -33,6 +33,9 @@ function ProductDetail() {
     const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
     const [adding, setAdding] = useState(false);
     const { products, offers } = useProducts();
+    const sizes = useRef<HTMLFieldSetElement>(null);
+    const addButton = useRef<HTMLDivElement>(null);
+    const buttonInView = useInView(addButton, product);
 
     // Moving to another product starts over: nothing selected, no old message.
     if (loadedSlug !== slug) {
@@ -82,6 +85,7 @@ function ProductDetail() {
         if (!product) return;
         if (!selected) {
             setMessage({ tone: "error", text: "Please choose a size." });
+            if (!buttonInView) sizes.current?.scrollIntoView({ block: "center", behavior: "smooth" });
             return;
         }
 
@@ -164,7 +168,7 @@ function ProductDetail() {
                             <p className="mt-8 text-sm"><span className="text-muted">Colour:</span> {colours.join(", ")}</p>
                         )}
 
-                        <fieldset className="mt-5">
+                        <fieldset ref={sizes} className="mt-5">
                             {/* Floated, the legend shares its line with the size chart link
                                 (a fieldset otherwise draws its legend apart from the rest). */}
                             <legend className="float-left mb-3 text-sm">
@@ -197,9 +201,11 @@ function ProductDetail() {
                             <p className="mt-3 text-sm text-plum">Only {selected.stockQuantity} left in this size.</p>
                         )}
 
-                        <Button className="mt-6 w-full" onClick={handleAddToCart} disabled={adding || soldOut}>
-                            {soldOut ? "Sold out" : adding ? "Adding…" : "Add to cart"}
-                        </Button>
+                        <div ref={addButton}>
+                            <Button className="mt-6 w-full" onClick={handleAddToCart} disabled={adding || soldOut}>
+                                {soldOut ? "Sold out" : adding ? "Adding…" : "Add to cart"}
+                            </Button>
+                        </div>
 
                         {message && (
                             <Notice tone={message.tone} className="mt-4">
@@ -256,8 +262,38 @@ function ProductDetail() {
                 </div>
                 <GoesWellWith product={product} products={products ?? []} />
             </Container>
+
+            {/* Phones: the price and the button stay in reach while the real ones
+                are off the screen (index.css makes room for it under the footer). */}
+            {!buttonInView && !soldOut && (
+                <div data-buy-bar className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-4 border-t border-stone bg-ivory px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden">
+                    <p className="shrink-0 leading-tight">
+                        {formatPrice(price)}
+                        <span className="block text-xs text-muted">{selected ? `Size ${selected.size}` : "Choose a size"}</span>
+                    </p>
+                    {message?.tone === "success"
+                        ? <ButtonLink to="/cart" className="flex-1">View cart</ButtonLink>
+                        : <Button className="flex-1" onClick={handleAddToCart} disabled={adding}>{adding ? "Adding…" : "Add to cart"}</Button>}
+                </div>
+            )}
         </main>
     );
+}
+
+// Whether an element is on the screen. Says yes until it's known, so nothing
+// flashes up first. again: what the element's page depends on.
+function useInView(ref: RefObject<HTMLElement | null>, again: unknown) {
+    const [inView, setInView] = useState(true);
+
+    useEffect(() => {
+        const el = ref.current;
+        if (!el) return;
+        const observer = new IntersectionObserver(([entry]) => setInView(entry!.isIntersecting));
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, [ref, again]);
+
+    return inView;
 }
 
 // Other pieces to look at, different categories first (a combo needs a mix).

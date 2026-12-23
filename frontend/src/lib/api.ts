@@ -27,6 +27,19 @@ export function clearToken() {
     localStorage.removeItem("accessToken");
 }
 
+// The shop's server answered, but with a fault (say its database is down), as
+// opposed to the visitor's own connection failing.
+export class ServerDownError extends Error {}
+
+export const DOWN_TITLE = "We'll be back shortly";
+// The server's own words (SHOP_DOWN in backend/src/lib/databaseDown.ts).
+export const DOWN_MESSAGE = "The shop is taking a short break. Please try again in a little while.";
+
+// What to tell a visitor whose request failed: the shop's fault or theirs.
+export function failureMessage(err: unknown, otherwise = "We couldn't reach the shop. Check your connection and try again.") {
+    return err instanceof ServerDownError || (err instanceof Error && err.message === DOWN_MESSAGE) ? DOWN_MESSAGE : otherwise;
+}
+
 let refreshing: Promise<string | null> | null = null;
 
 // Access tokens last 15 minutes. The login also left an httpOnly cookie that
@@ -43,6 +56,7 @@ export function refreshAccessToken() {
         })
             .then(async (response) => {
                 if (response.status === 401) return null;
+                if (response.status === 503) throw new ServerDownError(DOWN_MESSAGE);
                 if (!response.ok) throw new Error("Could not refresh the login");
                 const data = await response.json();
                 saveToken(data.accessToken);
@@ -51,6 +65,17 @@ export function refreshAccessToken() {
             .finally(() => { refreshing = null; });
     }
     return refreshing;
+}
+
+// Whether the person logged in runs the shop. Only decides which links show:
+// the server checks for itself on every admin request.
+export function isAdmin() {
+    try {
+        const payload = getToken()!.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/");
+        return JSON.parse(atob(payload)).role === "ADMIN";
+    } catch {
+        return false;
+    }
 }
 
 export async function logOut() {

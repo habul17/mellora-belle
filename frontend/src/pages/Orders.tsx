@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react"
 import { Link, Navigate } from "react-router-dom"
-import { getToken, authFetch } from "../lib/api"
+import { getToken, authFetch, failureMessage } from "../lib/api"
 import { formatDate, itemsSummary } from "../lib/orders"
 import type { OrderView } from "../lib/orders"
 import { formatPrice } from "../lib/format"
@@ -25,7 +25,7 @@ function Orders() {
                 if (data.orders) setOrders(data.orders);
                 else setError(data.error ?? "Could not load your orders");
             })
-            .catch(() => setError("We couldn't reach the shop. Check your connection and try again."));
+            .catch((err) => setError(failureMessage(err)));
     }, [token]);
 
     if (!token) {

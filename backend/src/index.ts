@@ -593,7 +593,7 @@ app.delete("/admin/reels/:id", requireAuth, requireAdmin, async (req, res) => {
 app.patch("/variants/:id/stock", requireAuth, requireAdmin, async (req, res) => {
     const body = readBody(stockBody, req, res);
     if (!body) return;
-    const { stockQuantity } = body;
+    const { stockQuantity, seen } = body;
     const id = req.params.id;
 
     if (!id || Array.isArray(id)) return res.status(400).json({
@@ -601,23 +601,27 @@ app.patch("/variants/:id/stock", requireAuth, requireAdmin, async (req, res) => 
     })
 
     try {
-        // The number typed in replaces what's there (last save wins). With one
-        // admin that's the expected behaviour; the audit log keeps the old value.
+        // The number typed in replaces what's there, unless an order changed it
+        // while the page was open: writing over that would sell the same piece
+        // twice. The audit log keeps the old value.
         const before = await prisma.variant.findUnique({ where: { id }, select: { stockQuantity: true } });
-        const updatedVariant = await prisma.variant.update({
-            where: { id },
+        const saved = await prisma.variant.updateMany({
+            where: { id, ...(seen !== undefined && { stockQuantity: seen }) },
             data: { stockQuantity }
         });
+        const updatedVariant = await prisma.variant.findUnique({ where: { id } });
+        if (!updatedVariant) return res.status(404).json({ error: "Variant not found" });
+        if (saved.count === 0) {
+            return res.status(409).json({
+                error: `An order changed this while the page was open. There are now ${updatedVariant.stockQuantity}. Check your number, then save again.`,
+                variant: updatedVariant
+            });
+        }
         await audit((req as any).user.userId, "stock.set", "Variant", id, { from: before?.stockQuantity ?? null, to: stockQuantity });
         res.json({ variant: updatedVariant });
     } catch (err) {
-        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2025") {
-            return res.status(404).json({ error: "Variant not found" })
-        }
         sendFailure(res, err);
     }
-
-
 })
 
 app.post("/cart/items", requireAuth, async (req, res) => {

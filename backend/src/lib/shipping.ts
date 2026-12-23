@@ -27,7 +27,8 @@ export type ShippingZone = keyof typeof SHIPPING_RATES;
 // Pincodes 600000-643999 are Tamil Nadu. 605xxx and 609xxx include
 // Puducherry, which couriers price the same as Tamil Nadu from Coimbatore.
 // 18xxxx-19xxxx are Jammu & Kashmir and Ladakh, 78xxxx-79xxxx the North-East
-// states, and 737xxx Sikkim.
+// states, and 737xxx Sikkim. The checkout page shows an estimate from the same
+// zones (frontend/src/lib/pincode.ts): change both together.
 export function shippingZone(pincode: string): ShippingZone {
     const region = Number(pincode.slice(0, 2));
     if (region >= 60 && region <= 64) return "tamilNadu";

@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react"
 import type { FormEvent } from "react"
 import { Navigate } from "react-router-dom"
-import { authFetch, getToken } from "../lib/api"
-import AdminNav from "../components/AdminNav"
+import { authFetch, failureMessage, getToken } from "../lib/api"
+import { onlyDigits } from "../lib/typed"
+import AdminPage from "../components/AdminPage"
 
 type Setup = { secret: string; qrCodeImage: string };
 
@@ -26,12 +27,11 @@ function AdminSecurity() {
                 if (typeof data.enabled === "boolean") setEnabled(data.enabled);
                 else setError(data.error ?? "Could not load");
             })
-            .catch(() => setError("Could not reach the server"));
+            .catch((err) => setError(failureMessage(err)));
     }, [token]);
 
     if (!token) return <Navigate to="/admin/login?from=/admin/security" replace />;
-    if (error) return <div className="admin">{error}</div>;
-    if (enabled === null) return <div className="admin">Loading...</div>;
+    if (error || enabled === null) return <AdminPage title="Security" error={error} loading />;
 
     async function start() {
         setBusy(true);
@@ -85,9 +85,7 @@ function AdminSecurity() {
     }
 
     return (
-        <main className="admin">
-            <AdminNav />
-            <h1>Security</h1>
+        <AdminPage title="Security">
 
             <h2>Two-factor login</h2>
             {enabled ? (
@@ -101,7 +99,7 @@ function AdminSecurity() {
 
             {!setup && (
                 <p>
-                    <button onClick={start} disabled={busy}>
+                    <button className={enabled ? "" : "main"} onClick={start} disabled={busy}>
                         {enabled ? "Move it to a new phone" : "Turn on two-factor login"}
                     </button>
                 </p>
@@ -115,9 +113,9 @@ function AdminSecurity() {
                     <p>Can't scan it? Choose "enter a setup key" in the app and type: <code>{setup.secret}</code></p>
                     <p>
                         3. Type the 6-digit code the app now shows:{" "}
-                        <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
-                            onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
-                        <button type="submit" disabled={busy || code.length !== 6}>Confirm</button>
+                        <input inputMode="numeric" autoComplete="one-time-code" value={code} style={{ width: "8rem" }}
+                            onChange={(e) => setCode(onlyDigits(e.target.value, 6))} />
+                        <button type="submit" className="main" disabled={busy || code.length !== 6}>Confirm</button>
                         <button type="button" onClick={() => { setSetup(null); setMessage(""); }} disabled={busy}>Cancel</button>
                     </p>
                     {enabled && <p>Your old phone keeps working until you confirm the new one.</p>}
@@ -142,7 +140,7 @@ function AdminSecurity() {
                 <button onClick={testAlert} disabled={alertBusy}>Send a test alert</button>
             </p>
             {alertMessage && <p><strong>{alertMessage}</strong></p>}
-        </main>
+        </AdminPage>
     );
 }
 

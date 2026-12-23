@@ -80,7 +80,9 @@ export const updateCartItemBody = z.object({ quantity });
 const stockQuantity = z.number({ error: "Stock must be a whole number" })
     .int("Stock must be a whole number").min(0, "Stock can't be negative").max(100_000, "That's more stock than the shop can hold");
 
-export const stockBody = z.object({ stockQuantity });
+// seen: the number the admin was looking at when typing the new one. Left out
+// (an older admin page), the save goes through whatever has sold meanwhile.
+export const stockBody = z.object({ stockQuantity, seen: stockQuantity.optional() });
 
 // ---- Products (admin) ----
 

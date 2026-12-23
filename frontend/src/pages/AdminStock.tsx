@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react"
+import type { FormEvent } from "react"
 import { Navigate } from "react-router-dom"
-import AdminNav from "../components/AdminNav"
-import { authFetch, getToken } from "../lib/api"
+import AdminPage from "../components/AdminPage"
+import { authFetch, failureMessage, getToken } from "../lib/api"
 import { bySize } from "../lib/products"
 import type { Variant } from "../lib/products"
 
@@ -27,100 +28,103 @@ function AdminStock() {
                 if (data.products) setProducts(data.products);
                 else setError(data.error ?? "Could not load products");
             })
-            .catch(() => setError("Could not reach the server"));
+            .catch((err) => setError(failureMessage(err)));
     }, [token]);
 
     if (!token) return <Navigate to="/admin/login?from=/admin" replace />;
-    if (error) return <div className="admin">{error}</div>;
-    if (!products) return <div className="admin">Loading...</div>;
+    if (error || !products) return <AdminPage title="Stock" error={error} loading />;
 
-    async function saveStock(variantId: string) {
-        const value = editedStock[variantId];
+    const say = (id: string, text: string) => setRowMessages((prev) => ({ ...prev, [id]: text }));
+
+    async function saveStock(e: FormEvent, variant: Variant) {
+        e.preventDefault();
+        const value = editedStock[variant.id]?.trim();
         if (value === undefined) return;
+        // An empty box must never count as 0: that would sell the size out.
+        if (!/^\d+$/.test(value)) {
+            say(variant.id, "Type how many you have (0 if none).");
+            return;
+        }
 
-        setBusyId(variantId);
-        setRowMessages((prev) => ({ ...prev, [variantId]: "" }));
+        setBusyId(variant.id);
+        say(variant.id, "");
 
         try {
-            const data = await authFetch(`/variants/${variantId}/stock`, {
+            const data = await authFetch(`/variants/${variant.id}/stock`, {
                 method: "PATCH",
-                body: JSON.stringify({ stockQuantity: Number(value) }),
+                // seen: if an order has changed it meanwhile, the server says so.
+                body: JSON.stringify({ stockQuantity: Number(value), seen: variant.stockQuantity }),
             });
 
-            if (!data.variant) {
-                setRowMessages((prev) => ({ ...prev, [variantId]: data.error ?? "Could not save" }));
+            if (data.variant) {
+                setProducts((prev) => prev && prev.map((product) => ({
+                    ...product,
+                    variants: product.variants.map((v) => (v.id === variant.id ? data.variant : v)),
+                })));
+            }
+            if (data.error || !data.variant) {
+                say(variant.id, data.error ?? "Could not save");
                 return;
             }
-
-            setProducts((prev) => prev && prev.map((product) => ({
-                ...product,
-                variants: product.variants.map((v) => (v.id === variantId ? data.variant : v)),
-            })));
             setEditedStock((prev) => {
                 const next = { ...prev };
-                delete next[variantId];
+                delete next[variant.id];
                 return next;
             });
-            setRowMessages((prev) => ({ ...prev, [variantId]: "Saved" }));
-        } catch {
-            setRowMessages((prev) => ({ ...prev, [variantId]: "Could not reach the server" }));
+            say(variant.id, "Saved");
+        } catch (err) {
+            say(variant.id, failureMessage(err, "Could not reach the server. Nothing was saved."));
         } finally {
             setBusyId(null);
         }
     }
 
-    const rows = products.flatMap((product) =>
-        bySize(product.variants).map((variant) => ({ product, variant }))
-    );
-    const low = rows.filter(({ product, variant }) => product.isActive && variant.stockQuantity <= LOW_STOCK);
+    const low = products.filter((product) => product.isActive)
+        .flatMap((product) => bySize(product.variants).filter((v) => v.stockQuantity <= LOW_STOCK).map((variant) => ({ product, variant })));
 
     return (
-        <main className="admin">
-            <AdminNav />
-            <h1>Stock</h1>
+        <AdminPage title="Stock">
             {low.length > 0 && (
-                <p>
+                <p className="border border-rust/30 bg-rust-soft px-4 py-3">
                     <strong>Running low:</strong>{" "}
                     {low.map(({ product, variant }) => `${product.name} ${variant.size} (${variant.stockQuantity === 0 ? "sold out" : `${variant.stockQuantity} left`})`).join(", ")}
                 </p>
             )}
-            <table>
-                <thead>
-                    <tr>
-                        <th>Product</th>
-                        <th>On sale</th>
-                        <th>Size</th>
-                        <th>Color</th>
-                        <th>SKU</th>
-                        <th>Stock</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {rows.map(({ product, variant }) => (
-                        <tr key={variant.id}>
-                            <td>{product.name}</td>
-                            <td>{product.isActive ? "Yes" : "No (hidden)"}</td>
-                            <td>{variant.size}</td>
-                            <td>{variant.color}</td>
-                            <td>{variant.sku}</td>
-                            <td>
-                                <input
-                                    type="number"
-                                    min={0}
-                                    value={editedStock[variant.id] ?? String(variant.stockQuantity)}
-                                    onChange={(e) => setEditedStock((prev) => ({ ...prev, [variant.id]: e.target.value }))}
-                                />
-                                <button onClick={() => saveStock(variant.id)} disabled={busyId === variant.id || editedStock[variant.id] === undefined}>
-                                    Save
-                                </button>
-                                {variant.stockQuantity <= LOW_STOCK && <strong>{variant.stockQuantity === 0 ? " Sold out " : " Low "}</strong>}
-                                {rowMessages[variant.id]}
-                            </td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-        </main>
+
+            <div className="grid items-start gap-x-4 md:grid-cols-2">
+                {products.map((product) => (
+                    <section key={product.id}>
+                        <h2>{product.name}</h2>
+                        {!product.isActive && <p>Hidden from the shop</p>}
+                        {bySize(product.variants).map((variant) => {
+                            const edited = editedStock[variant.id] !== undefined && editedStock[variant.id] !== String(variant.stockQuantity);
+                            return (
+                                <form key={variant.id} onSubmit={(e) => saveStock(e, variant)} className="border-t border-stone py-2" data-variant={variant.id}>
+                                    <div className="flex items-center gap-3">
+                                        <label className="flex min-w-0 flex-1 items-center gap-3">
+                                            <span className="min-w-0 flex-1">
+                                                <strong>{variant.size}</strong>
+                                                {variant.stockQuantity <= LOW_STOCK && <span className="text-rust"> {variant.stockQuantity === 0 ? "Sold out" : "Low"}</span>}
+                                                <span className="block truncate text-xs text-muted">{variant.color} · SKU {variant.sku}</span>
+                                            </span>
+                                            <input type="number" inputMode="numeric" min={0} style={{ width: "5.5rem", margin: 0 }}
+                                                value={editedStock[variant.id] ?? String(variant.stockQuantity)}
+                                                onChange={(e) => {
+                                                    const value = e.target.value;
+                                                    setEditedStock((prev) => ({ ...prev, [variant.id]: value }));
+                                                    say(variant.id, "");
+                                                }} />
+                                        </label>
+                                        <button type="submit" className={edited ? "main" : ""} style={{ margin: 0 }} disabled={busyId === variant.id || !edited}>Save</button>
+                                    </div>
+                                    {rowMessages[variant.id] && <p role="status"><strong>{rowMessages[variant.id]}</strong></p>}
+                                </form>
+                            );
+                        })}
+                    </section>
+                ))}
+            </div>
+        </AdminPage>
     );
 }
 
