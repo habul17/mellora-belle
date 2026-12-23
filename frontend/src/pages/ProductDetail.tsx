@@ -4,9 +4,9 @@ import { Link, useParams } from "react-router-dom"
 import { addToGuestCart } from "../lib/guestCart"
 import { getToken, authFetch } from "../lib/api"
 import { announceCartChange } from "../lib/cartCount"
-import { bySize, fetchProduct, isSoldOut, ServerDownError } from "../lib/products"
+import { bySize, isSoldOut, ServerDownError } from "../lib/products"
 import type { Product } from "../lib/products"
-import { DOWN_MESSAGE, DOWN_TITLE, useProducts } from "../lib/useProducts"
+import { DOWN_MESSAGE, loadProduct, useProducts } from "../lib/useProducts"
 import { possibleOffers } from "../lib/offers"
 import { ProductGrid } from "../components/ProductCard"
 import { formatPrice, percentOff } from "../lib/format"
@@ -43,12 +43,12 @@ function ProductDetail() {
         setMessage(null);
     }
 
-    usePageTitle(product === null ? "Not found" : product?.name);
+    usePageTitle(product === null ? "Not found" : product?.name, { description: product?.description, missing: product === null });
 
     useEffect(() => {
         if (!slug) return;
         let live = true;
-        fetchProduct(slug)
+        loadProduct(slug)
             .then((found) => {
                 if (!live) return;
                 setProduct(found);
@@ -60,7 +60,7 @@ function ProductDetail() {
         return () => { live = false; };
     }, [slug]);
 
-    if (error) return <ErrorState message={error} title={error === DOWN_MESSAGE ? DOWN_TITLE : undefined} />;
+    if (error) return <ErrorState message={error} />;
     if (product === undefined) return <ProductSkeleton />;
     if (product === null) {
         return (

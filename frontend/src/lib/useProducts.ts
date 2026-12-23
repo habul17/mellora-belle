@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
-import { fetchCatalog, ServerDownError } from "./products"
-import type { Catalog } from "./products"
+import { changesMade } from "./api"
+import { fetchCatalog, fetchProduct, ServerDownError } from "./products"
+import type { Catalog, Product } from "./products"
 
 export const DOWN_TITLE = "We'll be back shortly";
 export const DOWN_MESSAGE = "The shop is taking a short break. Please try again in a little while.";
@@ -8,16 +9,23 @@ export const DOWN_MESSAGE = "The shop is taking a short break. Please try again 
 // Moving between the homepage and the shop reuses the list for a minute
 // instead of asking the server again each time.
 const FRESH_FOR_MS = 60_000;
-let cached: { at: number; request: Promise<Catalog> } | null = null;
+let cached: { at: number; changes: number; request: Promise<Catalog> } | null = null;
 
 export function loadCatalog() {
-    if (!cached || Date.now() - cached.at > FRESH_FOR_MS) {
+    if (!cached || Date.now() - cached.at > FRESH_FOR_MS || cached.changes !== changesMade()) {
         const request = fetchCatalog();
-        cached = { at: Date.now(), request };
+        cached = { at: Date.now(), changes: changesMade(), request };
         // A failed request mustn't be reused: the next page gets a fresh try.
         request.catch(() => { if (cached?.request === request) cached = null; });
     }
     return cached.request;
+}
+
+// One product, from the list when it's there: no second wait for something the
+// visitor just saw in the shop. Null when there's no such product.
+export async function loadProduct(slug: string): Promise<Product | null> {
+    const { products } = await loadCatalog();
+    return products.find((product) => product.slug === slug) ?? fetchProduct(slug);
 }
 
 export function useProducts() {

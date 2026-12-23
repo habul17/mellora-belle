@@ -25,6 +25,8 @@ import { cached, writeEnded, writeStarted } from "./lib/catalogCache.js"
 import { jobsSoon, startJobs } from "./lib/jobs.js"
 import { databaseReady } from "./lib/migrations.js"
 import { activeOffers, bestOffer, listAdminOffers, updateOffer } from "./lib/offers.js"
+import { previewHtml } from "./lib/preview.js"
+import { ordersCsv } from "./lib/orderExport.js"
 import helmet from "helmet"
 import { checkEnv } from "./lib/env.js"
 import { readBody, twoFactorConfirmBody, loginBody, loginCodeBody, verifyLoginCodeBody, forgotPasswordBody, resetPasswordBody, addToCartBody, updateCartItemBody, stockBody, productBody, newProductBody, offerBody, addSizeBody, categoryBody, reelBody, checkoutBody, cancelRequestBody, returnRequestBody, declineBody, refundBody, orderStatusBody, razorpayWebhookBody, courierWebhookBody, MAX_PER_ITEM } from "./lib/validate.js"
@@ -69,6 +71,15 @@ app.use(express.json({
 // credentials: the browser may send and receive the refresh cookie, but only
 // for the shop's own address(es) in FRONTEND_URL.
 app.use(cors({ origin: siteOrigins(), credentials: true }))
+
+// A shared link's preview (see lib/preview.ts). Before the database check, so
+// that a link shared while the database is off still shows the shop.
+app.get("/preview/products/:slug", async (req, res) => {
+    const product = await publicCatalog()
+        .then(({ products }) => products.find((p) => p.slug === req.params.slug) ?? null)
+        .catch(() => null);
+    res.set("Cache-Control", "no-store").type("html").send(previewHtml(product));
+})
 
 // Everything but /health needs the database, up to date with this code.
 app.use(async (req, res, next) => {
@@ -807,7 +818,7 @@ app.post("/checkout", requireAuth, checkoutLimit, async (req, res) => {
                 status: "PENDING",
                 reservedUntil: { gt: new Date() }
             },
-            include: { items: { include: { variant: { include: { product: true } } } } }
+            include: { items: { include: { variant: { include: { product: true } } } }, payment: true }
         });
 
         if (existingOrder) {
@@ -825,6 +836,15 @@ app.post("/checkout", requireAuth, checkoutLimit, async (req, res) => {
                 // The cart, the shipping or the offer changed after checkout started, so
                 // the reservation no longer matches what the customer expects
                 // to pay for. Give the stale stock back and build a fresh order below.
+                // Unless its payment went through a moment ago and we haven't
+                // been told yet: then a second order would charge them twice.
+                if (existingOrder.payment) {
+                    const paid = await reconcilePayment(existingOrder.payment)
+                        .catch((err) => { reportError(err, "Checking an earlier payment failed"); return null; });
+                    if (paid) {
+                        return res.status(409).json({ error: `Your payment for order #${existingOrder.number} went through, so it's already placed. You'll find it under Orders.` });
+                    }
+                }
                 await cancelAndReleaseStock(existingOrder);
             } else if (shippingChanged) {
                 return res.status(400).json({ error: "Your cart is empty" });
@@ -970,18 +990,18 @@ app.post("/orders/:id/payment", requireAuth, checkoutLimit, async (req, res) => 
             notes: { orderId: order.id }
         });
 
-        await prisma.payment.create({
-            data: {
-                orderId: order.id,
-                razorpayOrderId: razorpayOrder.id,
-                amount
-            }
+        // Pay tapped twice at once: both got this far, and the first one saved
+        // is the one to pay.
+        await prisma.payment.createMany({
+            data: [{ orderId: order.id, razorpayOrderId: razorpayOrder.id, amount }],
+            skipDuplicates: true
         });
+        const payment = await prisma.payment.findUniqueOrThrow({ where: { orderId: order.id } });
 
         res.json({
             keyId: process.env.RAZORPAY_KEY_ID,
-            razorpayOrderId: razorpayOrder.id,
-            amount,
+            razorpayOrderId: payment.razorpayOrderId,
+            amount: payment.amount,
             orderId: order.id,
             expiresInSeconds
         });
@@ -1092,6 +1112,12 @@ app.get("/admin/orders", requireAuth, requireAdmin, async (req, res) => {
     } catch (err) {
         sendFailure(res, err);
     }
+});
+
+app.get("/admin/orders.csv", requireAuth, requireAdmin, async (req, res) => {
+    const csv = await ordersCsv();
+    await audit((req as any).user.userId, "orders.export", "Order", "all");
+    res.set("Cache-Control", "no-store").type("text/csv").send(csv);
 });
 
 const TRACKING_FIELD_MAX = 100;
@@ -1484,7 +1510,16 @@ process.on("unhandledRejection", (reason) => {
 
 startJobs();
 
-app.listen(process.env.PORT || 4000, () => {
+const server = app.listen(process.env.PORT || 4000, () => {
     console.log(`Server Running On Port ${process.env.PORT || 4000}`);
     checkShiprocketLogin();
-})
+});
+
+// Render stops the old server on every deploy. Finish what customers are in
+// the middle of (it allows 30 seconds) before going.
+process.once("SIGTERM", () => {
+    console.log("Stopping: finishing open requests");
+    setTimeout(() => process.exit(0), 25_000).unref();
+    server.close(() => prisma.$disconnect().finally(() => process.exit(0)));
+    server.closeIdleConnections();
+});

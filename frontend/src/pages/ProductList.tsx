@@ -3,33 +3,35 @@ import { useSearchParams } from "react-router-dom"
 import { Container, ErrorState, PageHeader, SlowHint } from "../components/ui"
 import { ProductGrid, ProductGridSkeleton } from "../components/ProductCard"
 import { SearchIcon } from "../components/icons"
-import { DOWN_TITLE, useProducts } from "../lib/useProducts"
+import { useProducts } from "../lib/useProducts"
+import { isSoldOut } from "../lib/products"
+import { matches } from "../lib/search"
 import { usePageTitle } from "../lib/usePageTitle"
 import { inputClass, linkClass } from "../lib/styles"
 
 function ProductList() {
     usePageTitle("Shop all");
-    const { products, error, down } = useProducts();
+    const { products, error } = useProducts();
     const [searchTerm, setSearchTerm] = useState("");
     const [sortOrder, setSortOrder] = useState("");
     // In the address, so a category can be linked to (/shop?category=co-ord-set).
     const [params, setParams] = useSearchParams();
 
-    if (error) return <ErrorState message={error} title={down ? DOWN_TITLE : undefined} />;
+    if (error) return <ErrorState message={error} />;
 
     const categories = [...new Map((products ?? []).flatMap((p) => p.category ? [[p.category.slug, p.category.name] as const] : [])).entries()]
         .sort((a, b) => a[1].localeCompare(b[1]));
     const asked = params.get("category");
     const category = categories.some(([slug]) => slug === asked) ? asked : null;
 
-    const search = searchTerm.trim().toLowerCase();
     const shown = (products ?? [])
         .filter((product) => !category || product.category?.slug === category)
-        .filter((product) => `${product.name} ${product.category?.name ?? ""}`.toLowerCase().includes(search))
+        .filter((product) => matches(product, searchTerm))
         .sort((a, b) => {
             if (sortOrder === "price-asc") return a.basePrice - b.basePrice;
             if (sortOrder === "price-desc") return b.basePrice - a.basePrice;
-            return 0;
+            // Pieces they can buy come first.
+            return Number(isSoldOut(a)) - Number(isSoldOut(b));
         });
 
     return (

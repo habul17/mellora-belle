@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react"
 import { Link, Navigate } from "react-router-dom"
-import { getToken, authFetch } from "../lib/api"
+import { getToken, authFetch, authDownload } from "../lib/api"
 import { statusLabel, formatDate, formatDateTime, courierProblem } from "../lib/orders"
 import type { AdminOrderView, OrderStatus } from "../lib/orders"
 import AdminNav from "../components/AdminNav"
@@ -257,6 +257,15 @@ function AdminOrders() {
             "marked refunded, and the customer is being emailed.");
     }
 
+    async function downloadOrders() {
+        setNotice("");
+        try {
+            await authDownload("/admin/orders.csv", `mellora-belle-orders-${new Date().toISOString().slice(0, 10)}.csv`);
+        } catch {
+            setNotice("The download didn't work. Please try again.");
+        }
+    }
+
     const current = VIEWS.find((v) => v.key === view) ?? VIEWS[0]!;
     const visible = orders.filter(current.matches);
 
@@ -266,7 +275,11 @@ function AdminOrders() {
             <h1>Orders</h1>
             <p>
                 Last 7 days: {sales(orders, 7)} · Last 30 days: {sales(orders, 30)} (after refunds).
-                Visitor numbers are in Google Analytics once it's switched on.
+                Visitor numbers are in Google Analytics.
+            </p>
+
+            <p>
+                <button onClick={downloadOrders}>Download all orders (Excel)</button> It has customers' addresses, so keep it private.
             </p>
 
             <nav>

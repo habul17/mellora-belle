@@ -5,7 +5,7 @@ import { OffersSection } from "../components/Offers"
 import { ReelsSection } from "../components/Reels"
 import { ChatIcon, LockIcon, ReturnIcon, TruckIcon } from "../components/icons"
 import { possibleOffers } from "../lib/offers"
-import { DOWN_TITLE, useProducts } from "../lib/useProducts"
+import { useProducts } from "../lib/useProducts"
 import { usePageTitle } from "../lib/usePageTitle"
 import { sized, srcSet } from "../lib/images"
 import { business, shipping } from "../lib/business"
@@ -30,7 +30,7 @@ const PROMISES = [
 
 function Home() {
     usePageTitle(null);
-    const { products, offers, error, down } = useProducts();
+    const { products, offers, error } = useProducts();
 
     return (
         <main>
@@ -93,7 +93,7 @@ function Home() {
                         </Link>
                     </div>
 
-                    {error ? <ErrorState message={error} title={down ? DOWN_TITLE : undefined} /> : products ? (
+                    {error ? <ErrorState message={error} /> : products ? (
                         <ProductGrid products={products} />
                     ) : (
                         <>

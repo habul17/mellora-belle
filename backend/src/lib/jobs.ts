@@ -36,6 +36,14 @@ export function jobsDueAt() {
     return nextRunAt;
 }
 
+// Logins and links that ran out are no use to anyone.
+async function clearOldLogins() {
+    const ranOut = { where: { expiresAt: { lte: new Date() } } };
+    await prisma.refreshToken.deleteMany(ranOut);
+    await prisma.passwordResetToken.deleteMany(ranOut);
+    await prisma.loginCode.deleteMany(ranOut);
+}
+
 async function nextDueAt() {
     const [reservation, emailAt, shipmentAt] = await Promise.all([
         prisma.order.aggregate({ where: { status: "PENDING" }, _min: { reservedUntil: true } }),
@@ -67,6 +75,7 @@ export async function runJobsIfDue() {
         });
         await step("Sending queued emails failed", sendQueuedOrderEmails);
         await step("Processing shipments failed", processShipments);
+        await step("Clearing old logins failed", clearOldLogins);
         const due = await nextDueAt();
         overdueRuns = due <= Date.now() ? overdueRuns + 1 : 0;
         nextRunAt = Math.min(nextRunAt, overdueRuns > QUICK_RETRIES ? Date.now() + STUCK_WAIT_MS : due);

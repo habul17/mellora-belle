@@ -2,6 +2,8 @@ import { useEffect, useState } from "react"
 import type { ButtonHTMLAttributes, ReactNode } from "react"
 import { Link } from "react-router-dom"
 import { buttonClass, containerClass, eyebrowClass } from "../lib/styles"
+import { business } from "../lib/business"
+import { DOWN_MESSAGE, DOWN_TITLE } from "../lib/useProducts"
 import type { ButtonVariant } from "../lib/styles"
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant };
@@ -111,11 +113,21 @@ export function EmptyState({ title, icon, children, action }:
     );
 }
 
-export function ErrorState({ message, title = "Something went wrong" }: { message: string; title?: string }) {
+export function ErrorState({ message }: { message: string }) {
+    const down = message === DOWN_MESSAGE;
+
     return (
-        <EmptyState title={title}
+        <EmptyState title={down ? DOWN_TITLE : "Something went wrong"}
             action={<Button variant="secondary" onClick={() => window.location.reload()}>Try again</Button>}>
             <p>{message}</p>
+            {/* The shop can still sell: someone ready to buy has a way to. */}
+            {down && (
+                <p className="mt-4">
+                    Want something now? Message us on{" "}
+                    <a href={business.instagram.url} target="_blank" rel="noopener noreferrer" className="text-plum underline underline-offset-4">Instagram</a>
+                    {" "}or call <a href={business.phoneHref} className="whitespace-nowrap text-plum underline underline-offset-4">{business.phone}</a>.
+                </p>
+            )}
         </EmptyState>
     );
 }

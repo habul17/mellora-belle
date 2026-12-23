@@ -30,7 +30,9 @@ export function clearToken() {
 let refreshing: Promise<string | null> | null = null;
 
 // Access tokens last 15 minutes. The login also left an httpOnly cookie that
-// can be traded for a new one. Requests that hit an expired token at the same
+// can be traded for a new one. Null means the login has ended; if the shop
+// can't be reached this throws instead, so a dropped connection never logs
+// anyone out. Requests that hit an expired token at the same
 // moment share one refresh instead of each starting their own.
 export function refreshAccessToken() {
     if (!refreshing) {
@@ -40,12 +42,12 @@ export function refreshAccessToken() {
             headers: SESSION_HEADERS,
         })
             .then(async (response) => {
-                if (!response.ok) return null;
+                if (response.status === 401) return null;
+                if (!response.ok) throw new Error("Could not refresh the login");
                 const data = await response.json();
                 saveToken(data.accessToken);
                 return data.accessToken as string;
             })
-            .catch(() => null)
             .finally(() => { refreshing = null; });
     }
     return refreshing;
@@ -65,7 +67,13 @@ export async function logOut() {
     clearToken();
 }
 
+// Goes up with every change made through this tab, so the saved product list
+// knows it may be out of date (see useProducts.ts).
+let changes = 0;
+export const changesMade = () => changes;
+
 function send(path: string, options: RequestInit) {
+    if (options.method && options.method !== "GET") changes++;
     return fetch(`${API}${path}`, {
         ...options,
         headers: {
@@ -94,6 +102,21 @@ export async function authFetchQuiet(path: string) {
 }
 
 export async function authFetch(path: string, options: RequestInit = {}) {
+    return (await authResponse(path, options)).json();
+}
+
+// Saves a file from the server on the visitor's device.
+export async function authDownload(path: string, fileName: string) {
+    const response = await authResponse(path);
+    if (!response.ok) throw new Error("The download failed");
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(await response.blob());
+    link.download = fileName;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+}
+
+async function authResponse(path: string, options: RequestInit = {}) {
     let response = await send(path, options);
 
     // Expired access token: get a new one from the cookie and try once more.
@@ -113,5 +136,5 @@ export async function authFetch(path: string, options: RequestInit = {}) {
         return new Promise<never>(() => { });
     }
 
-    return response.json();
+    return response;
 }

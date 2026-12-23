@@ -2,7 +2,7 @@ import { ButtonLink, EmptyState } from "../components/ui"
 import { usePageTitle } from "../lib/usePageTitle"
 
 function NotFound() {
-    usePageTitle("Page not found");
+    usePageTitle("Page not found", { missing: true });
 
     return (
         <EmptyState title="This page doesn't exist"
