@@ -1,15 +1,18 @@
 import { useEffect, useState } from "react"
-import { fetchProducts, ServerDownError } from "./products"
-import type { Product } from "./products"
+import { fetchCatalog, ServerDownError } from "./products"
+import type { Catalog } from "./products"
+
+export const DOWN_TITLE = "We'll be back shortly";
+export const DOWN_MESSAGE = "The shop is taking a short break. Please try again in a little while.";
 
 // Moving between the homepage and the shop reuses the list for a minute
 // instead of asking the server again each time.
 const FRESH_FOR_MS = 60_000;
-let cached: { at: number; request: Promise<Product[]> } | null = null;
+let cached: { at: number; request: Promise<Catalog> } | null = null;
 
-function loadProducts() {
+export function loadCatalog() {
     if (!cached || Date.now() - cached.at > FRESH_FOR_MS) {
-        const request = fetchProducts();
+        const request = fetchCatalog();
         cached = { at: Date.now(), request };
         // A failed request mustn't be reused: the next page gets a fresh try.
         request.catch(() => { if (cached?.request === request) cached = null; });
@@ -18,19 +21,19 @@ function loadProducts() {
 }
 
 export function useProducts() {
-    const [products, setProducts] = useState<Product[] | null>(null);
+    const [catalog, setCatalog] = useState<Catalog | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [down, setDown] = useState(false);
 
     useEffect(() => {
         let live = true;
-        loadProducts()
-            .then((list) => { if (live) setProducts(list); })
+        loadCatalog()
+            .then((found) => { if (live) setCatalog(found); })
             .catch((err) => {
                 if (!live) return;
                 if (err instanceof ServerDownError) {
                     setDown(true);
-                    setError("The shop is taking a short break. Please try again in a little while.");
+                    setError(DOWN_MESSAGE);
                 } else {
                     setError("We couldn't load the collection. Check your connection and try again.");
                 }
@@ -38,5 +41,5 @@ export function useProducts() {
         return () => { live = false; };
     }, []);
 
-    return { products, error, down };
+    return { products: catalog?.products ?? null, offers: catalog?.offers ?? [], error, down };
 }

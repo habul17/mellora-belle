@@ -1,20 +1,15 @@
+import { lazy, Suspense } from "react"
 import { Routes, Route } from "react-router-dom"
 import Home from "./pages/Home"
 import ProductList from "./pages/ProductList"
 import ProductDetail from "./pages/ProductDetail"
-import AdminStock from "./pages/AdminStock"
-import AdminProducts from "./pages/AdminProducts"
-import AdminReels from "./pages/AdminReels"
 import Login from "./pages/Login"
-import AdminLogin from "./pages/AdminLogin"
 import ForgotPassword from "./pages/ForgotPassword"
 import ResetPassword from "./pages/ResetPassword"
 import Cart from "./pages/Cart"
 import Checkout from "./pages/Checkout"
 import Orders from "./pages/Orders"
 import OrderDetail from "./pages/OrderDetail"
-import AdminOrders from "./pages/AdminOrders"
-import AdminSecurity from "./pages/AdminSecurity"
 import Contact from "./pages/policies/Contact"
 import Shipping from "./pages/policies/Shipping"
 import Refunds from "./pages/policies/Refunds"
@@ -26,6 +21,16 @@ import Header from "./components/Header"
 import Footer from "./components/Footer"
 import ScrollToTop from "./components/ScrollToTop"
 import PageViewTracker from "./components/PageViewTracker"
+import { PageLoading } from "./components/ui"
+
+// Only the owner opens these, so shoppers' phones don't download them.
+const AdminStock = lazy(() => import("./pages/AdminStock"))
+const AdminProducts = lazy(() => import("./pages/AdminProducts"))
+const AdminReels = lazy(() => import("./pages/AdminReels"))
+const AdminLogin = lazy(() => import("./pages/AdminLogin"))
+const AdminOrders = lazy(() => import("./pages/AdminOrders"))
+const AdminSecurity = lazy(() => import("./pages/AdminSecurity"))
+const AdminOffers = lazy(() => import("./pages/AdminOffers"))
 
 function App() {
   return (
@@ -33,12 +38,14 @@ function App() {
       <ScrollToTop />
       <Header />
       <div className="flex-1">
+        <Suspense fallback={<PageLoading />}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/shop" element={<ProductList />} />
           <Route path="/products/:slug" element={<ProductDetail />} />
           <Route path="/admin" element={<AdminStock />} />
           <Route path="/admin/products" element={<AdminProducts />} />
+          <Route path="/admin/offers" element={<AdminOffers />} />
           <Route path="/admin/reels" element={<AdminReels />} />
           <Route path="/login" element={<Login />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -58,6 +65,7 @@ function App() {
           <Route path="/privacy" element={<Privacy />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
+        </Suspense>
       </div>
       <Footer />
       <PageViewTracker />

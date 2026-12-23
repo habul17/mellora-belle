@@ -12,6 +12,8 @@ import { trackBeginCheckout, trackPurchase } from "../lib/analytics"
 import type { TrackedItem } from "../lib/analytics"
 import type { OrderView } from "../lib/orders"
 import { returns, shipping } from "../lib/business"
+import { bestOffer } from "../lib/offers"
+import { useProducts } from "../lib/useProducts"
 import { inputClass, linkClass } from "../lib/styles"
 import { Button, ButtonLink, Container, EmptyState, ErrorState, Field, Notice, PageHeader, PageLoading, Spinner } from "../components/ui"
 import { MergeNotice } from "../components/MergeNotice"
@@ -21,6 +23,8 @@ type Order = {
     id: string;
     number: number;
     subtotal: number;
+    discount: number;
+    offerName: string | null;
     shippingCost: number;
     totalAmount: number;
     status: string;
@@ -38,14 +42,14 @@ type Address = Pick<Order, "fullName" | "phone" | "addressLine1" | "city" | "sta
 
 const EMPTY_ADDRESS: Address = { fullName: "", phone: "", addressLine1: "", addressLine2: "", city: "", state: "", pincode: "" };
 
-type SummaryLine = { id: string; productId: string; name: string; image: string; size: string; quantity: number; price: number };
+type SummaryLine = { id: string; productId: string; categoryId: string; name: string; image: string; size: string; quantity: number; price: number };
 
 type CartResponse = {
     cart?: {
         items: {
             id: string;
             quantity: number;
-            variant: { size: string; priceOverride: number | null; product: { id: string; name: string; images: string[]; basePrice: number } };
+            variant: { size: string; priceOverride: number | null; product: { id: string; categoryId: string; name: string; images: string[]; basePrice: number } };
         }[];
     };
     error?: string;
@@ -89,6 +93,7 @@ function Checkout() {
                 const found = data.cart.items.map((item) => ({
                     id: item.id,
                     productId: item.variant.product.id,
+                    categoryId: item.variant.product.categoryId,
                     name: item.variant.product.name,
                     image: item.variant.product.images[0] ?? "",
                     size: item.variant.size,
@@ -399,6 +404,12 @@ function Steps({ current }: { current: 1 | 2 }) {
 
 function OrderSummary({ lines, order }: { lines: SummaryLine[]; order: Order | null }) {
     const subtotal = order?.subtotal ?? lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
+    const { offers } = useProducts();
+    // Before the order exists it's our own sum; after, it's what is charged.
+    const estimate = bestOffer(lines, offers);
+    const offer = order
+        ? order.discount > 0 ? { name: order.offerName, discount: order.discount } : null
+        : estimate;
     const freeShipping = lines.reduce((sum, line) => sum + line.quantity, 0) >= shipping.freeFromItems;
 
     return (
@@ -428,6 +439,12 @@ function OrderSummary({ lines, order }: { lines: SummaryLine[]; order: Order | n
                     <dt>Subtotal</dt>
                     <dd>{formatPrice(subtotal)}</dd>
                 </div>
+                {offer && (
+                    <div className="flex justify-between gap-4 text-plum">
+                        <dt>Combo offer: {offer.name}</dt>
+                        <dd className="shrink-0">−{formatPrice(offer.discount)}</dd>
+                    </div>
+                )}
                 <div className="flex justify-between">
                     <dt>Shipping</dt>
                     <dd className={order || freeShipping ? "" : "text-muted"}>

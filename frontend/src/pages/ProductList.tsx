@@ -1,8 +1,9 @@
 import { useState } from "react"
+import { useSearchParams } from "react-router-dom"
 import { Container, ErrorState, PageHeader, SlowHint } from "../components/ui"
 import { ProductGrid, ProductGridSkeleton } from "../components/ProductCard"
 import { SearchIcon } from "../components/icons"
-import { useProducts } from "../lib/useProducts"
+import { DOWN_TITLE, useProducts } from "../lib/useProducts"
 import { usePageTitle } from "../lib/usePageTitle"
 import { inputClass, linkClass } from "../lib/styles"
 
@@ -11,12 +12,20 @@ function ProductList() {
     const { products, error, down } = useProducts();
     const [searchTerm, setSearchTerm] = useState("");
     const [sortOrder, setSortOrder] = useState("");
+    // In the address, so a category can be linked to (/shop?category=co-ord-set).
+    const [params, setParams] = useSearchParams();
 
-    if (error) return <ErrorState message={error} title={down ? "We'll be back shortly" : undefined} />;
+    if (error) return <ErrorState message={error} title={down ? DOWN_TITLE : undefined} />;
+
+    const categories = [...new Map((products ?? []).flatMap((p) => p.category ? [[p.category.slug, p.category.name] as const] : [])).entries()]
+        .sort((a, b) => a[1].localeCompare(b[1]));
+    const asked = params.get("category");
+    const category = categories.some(([slug]) => slug === asked) ? asked : null;
 
     const search = searchTerm.trim().toLowerCase();
     const shown = (products ?? [])
-        .filter((product) => product.name.toLowerCase().includes(search))
+        .filter((product) => !category || product.category?.slug === category)
+        .filter((product) => `${product.name} ${product.category?.name ?? ""}`.toLowerCase().includes(search))
         .sort((a, b) => {
             if (sortOrder === "price-asc") return a.basePrice - b.basePrice;
             if (sortOrder === "price-desc") return b.basePrice - a.basePrice;
@@ -53,6 +62,18 @@ function ProductList() {
                     </div>
                 </div>
 
+                {categories.length > 1 && (
+                    <div className="-mt-4 mb-10 flex flex-wrap gap-2" role="group" aria-label="Category">
+                        {[[null, "All"] as const, ...categories].map(([slug, name]) => (
+                            <button key={slug ?? "all"} type="button" aria-pressed={slug === category}
+                                onClick={() => setParams(slug ? { category: slug } : {}, { replace: true })}
+                                className={`border px-4 py-2 text-sm transition-colors ${slug === category ? "border-ink bg-ink text-ivory" : "border-stone bg-white hover:border-ink"}`}>
+                                {name}
+                            </button>
+                        ))}
+                    </div>
+                )}
+
                 {!products ? (
                     <>
                         <ProductGridSkeleton />
@@ -60,10 +81,10 @@ function ProductList() {
                     </>
                 ) : shown.length === 0 ? (
                     <div className="py-16 text-center">
-                        <p className="font-serif text-2xl">Nothing matches “{searchTerm.trim()}”</p>
+                        <p className="font-serif text-2xl">Nothing matches “{searchTerm.trim()}”{category && " here"}</p>
                         <p className="mt-2 text-muted">
                             Try another word, or{" "}
-                            <button type="button" className={linkClass} onClick={() => setSearchTerm("")}>see everything</button>.
+                            <button type="button" className={linkClass} onClick={() => { setSearchTerm(""); setParams({}, { replace: true }); }}>see everything</button>.
                         </p>
                     </div>
                 ) : (

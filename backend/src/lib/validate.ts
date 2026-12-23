@@ -137,6 +137,11 @@ export const categoryBody = z.object({
     name: text("Enter the category name", 50, "The category name must be under 50 characters"),
 });
 
+export const offerBody = z.object({
+    discount: rupees("Enter the amount off in whole rupees").max(5000, "That's a very big discount. Use ₹5,000 or less."),
+    isActive: z.boolean({ error: "Choose whether the offer is on" }),
+});
+
 // ---- Reels (admin) ----
 
 // The reel's video, uploaded to Cloudinary like the photos: Instagram doesn't

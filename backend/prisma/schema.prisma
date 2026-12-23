@@ -175,6 +175,19 @@ model CartItem {
   @@unique([cartId, variantId])
 }
 
+// A combo offer: enough items in the cart, from enough different categories,
+// takes a fixed amount off. An order gets the one best offer (lib/offers.ts).
+// The rows come with the migration; the admin edits the amount and switches
+// them on and off.
+model Offer {
+  id            String  @id @default(cuid())
+  name          String
+  minItems      Int
+  minCategories Int     @default(1)
+  discount      Int
+  isActive      Boolean @default(false)
+}
+
 // PENDING -> PAID -> PACKED -> SHIPPED -> DELIVERED, or PENDING -> CANCELLED.
 // Only the payment code moves an order to PAID; the admin moves it on from there.
 enum OrderStatus {
@@ -198,8 +211,12 @@ model Order {
   userId       String
   user         User        @relation(fields: [userId], references: [id])
   status       OrderStatus @default(PENDING)
-  // Rupees. totalAmount = subtotal + shippingCost, and is what Razorpay charges.
+  // Rupees. totalAmount = subtotal - discount + shippingCost, and is what
+  // Razorpay charges.
   subtotal     Int
+  // Taken off by a combo offer, with the offer's name as it was then.
+  discount     Int         @default(0)
+  offerName    String?
   shippingCost Int         @default(0)
   totalAmount  Int
 
@@ -282,6 +299,7 @@ model Shipment {
 enum OrderEmailKind {
   ORDER_CONFIRMED
   ORDER_SHIPPED
+  ORDER_DELIVERED
   // To the shop's inbox, so the owner acts on a request.
   CANCELLATION_REQUESTED
   RETURN_REQUESTED

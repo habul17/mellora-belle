@@ -292,7 +292,7 @@ function AdminOrders() {
                         <h2>Order #{order.number} — {statusLabel(order)}</h2>
                         <p>
                             Paid {order.paidAt ? formatDate(order.paidAt) : "-"} · ₹{order.totalAmount}
-                            {" "}(₹{order.subtotal} + ₹{order.shippingCost} shipping) ·
+                            {" "}(₹{order.subtotal}{order.discount > 0 && ` − ₹${order.discount} offer`} + ₹{order.shippingCost} shipping) ·
                             Razorpay payment {order.razorpayPaymentId ?? "-"}
                         </p>
 

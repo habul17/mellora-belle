@@ -3,6 +3,10 @@ import { Link } from "react-router-dom"
 import { getGuestCart, updateGuestCartItem, removeFromGuestCart } from "../lib/guestCart"
 import { getToken, authFetch } from "../lib/api"
 import { announceCartChange } from "../lib/cartCount"
+import { bestOffer, offerNudge, possibleOffers } from "../lib/offers"
+import { loadCatalog, useProducts } from "../lib/useProducts"
+import type { Product, Variant } from "../lib/products"
+import { MAX_PER_ITEM } from "../lib/guestCart"
 import { shipping } from "../lib/business"
 import { formatPrice } from "../lib/format"
 import { sized } from "../lib/images"
@@ -19,10 +23,11 @@ type CartLine = {
     slug: string | null;
     image: string;
     price: number;
+    // Unknown for a guest's item when the shop can't be reached.
+    categoryId: string | null;
     size: string;
     color: string;
-    // Why this line can't be bought as it is (logged-in carts only: the
-    // browser's guest cart doesn't know the current stock).
+    // Why this line can't be bought as it is.
     problem: string | null;
 };
 
@@ -36,9 +41,42 @@ type ServerCartItem = {
         color: string;
         priceOverride: number | null;
         stockQuantity: number;
-        product: { name: string; slug: string; images: string[]; basePrice: number; isActive: boolean };
+        product: { categoryId: string; name: string; slug: string; images: string[]; basePrice: number; isActive: boolean };
     };
 };
+
+function stockProblem(stock: number, quantity: number) {
+    if (stock <= 0) return "Sold out in this size. Please remove it.";
+    if (stock < quantity) return `Only ${stock} left. Please lower the quantity.`;
+    return null;
+}
+
+// A guest's cart is saved in the browser with the price on the day it was
+// added. Checkout charges today's, so show today's, and what has sold out.
+async function guestLines(): Promise<CartLine[]> {
+    const items = getGuestCart();
+    if (items.length === 0) return [];
+
+    const live = new Map<string, { product: Product; variant: Variant }>();
+    const catalog = await loadCatalog().catch(() => null);
+    for (const product of catalog?.products ?? []) {
+        for (const variant of product.variants) live.set(variant.id, { product, variant });
+    }
+
+    return items.map((item) => {
+        const line = { ...item, id: item.variantId, slug: item.slug ?? null, categoryId: null, problem: null };
+        const found = live.get(item.variantId);
+        if (!found) return { ...line, problem: catalog ? "No longer available. Please remove it." : null };
+        return {
+            ...line,
+            productName: found.product.name,
+            slug: found.product.slug,
+            price: found.variant.priceOverride ?? found.product.basePrice,
+            categoryId: found.product.categoryId,
+            problem: stockProblem(found.variant.stockQuantity, item.quantity),
+        };
+    });
+}
 
 async function fetchLines(): Promise<CartLine[]> {
     if (getToken()) {
@@ -53,23 +91,21 @@ async function fetchLines(): Promise<CartLine[]> {
             slug: item.variant.product.slug,
             image: item.variant.product.images[0] ?? "",
             price: item.variant.priceOverride ?? item.variant.product.basePrice,
+            categoryId: item.variant.product.categoryId,
             size: item.variant.size,
             color: item.variant.color,
             problem: !item.variant.product.isActive
                 ? "No longer available. Please remove it."
-                : item.variant.stockQuantity <= 0
-                    ? "Sold out in this size. Please remove it."
-                    : item.variant.stockQuantity < item.quantity
-                        ? `Only ${item.variant.stockQuantity} left. Please lower the quantity.`
-                        : null,
+                : stockProblem(item.variant.stockQuantity, item.quantity),
         }));
     }
 
-    return getGuestCart().map((item) => ({ ...item, id: item.variantId, slug: item.slug ?? null, problem: null }));
+    return guestLines();
 }
 
 function Cart() {
     usePageTitle("Your cart");
+    const { products, offers } = useProducts();
     const [lines, setLines] = useState<CartLine[] | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [message, setMessage] = useState("");
@@ -152,6 +188,11 @@ function Cart() {
     const subtotal = lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
     const itemCount = lines.reduce((sum, line) => sum + line.quantity, 0);
     const freeShipping = itemCount >= shipping.freeFromItems;
+    // An item whose category isn't known counts as the same category as the
+    // others like it, so the cart never promises more than checkout gives.
+    const offerLines = lines.map((line) => ({ ...line, categoryId: line.categoryId ?? "" }));
+    const offer = bestOffer(offerLines, offers);
+    const nudge = offerNudge(offerLines, possibleOffers(offers, products ?? []));
     const blocked = lines.some((line) => line.problem);
 
     return (
@@ -194,7 +235,7 @@ function Cart() {
                                                     onClick={() => changeQuantity(line, line.quantity - 1)}
                                                     className="size-10 text-lg transition-colors hover:bg-sand disabled:text-muted/50 disabled:hover:bg-transparent">−</button>
                                                 <span className="w-8 text-center text-sm" aria-live="polite">{line.quantity}</span>
-                                                <button type="button" aria-label="One more" disabled={busy}
+                                                <button type="button" aria-label="One more" disabled={busy || line.quantity >= MAX_PER_ITEM}
                                                     onClick={() => changeQuantity(line, line.quantity + 1)}
                                                     className="size-10 text-lg transition-colors hover:bg-sand disabled:text-muted/50">+</button>
                                             </div>
@@ -216,6 +257,12 @@ function Cart() {
                                 <dt>Subtotal ({itemCount} {itemCount === 1 ? "item" : "items"})</dt>
                                 <dd>{formatPrice(subtotal)}</dd>
                             </div>
+                            {offer && (
+                                <div className="flex justify-between gap-4 text-plum">
+                                    <dt>Combo offer: {offer.name}</dt>
+                                    <dd className="shrink-0">−{formatPrice(offer.discount)}</dd>
+                                </div>
+                            )}
                             {freeShipping ? (
                                 <div className="flex justify-between">
                                     <dt>Shipping</dt>
@@ -227,7 +274,18 @@ function Cart() {
                                     <dd>At checkout</dd>
                                 </div>
                             )}
+                            {freeShipping && (
+                                <div className="flex justify-between border-t border-stone pt-3 text-base font-medium">
+                                    <dt>Total</dt>
+                                    <dd>{formatPrice(subtotal - (offer?.discount ?? 0))}</dd>
+                                </div>
+                            )}
                         </dl>
+                        {nudge && (
+                            <p className="mt-4 bg-plum-soft px-3 py-2.5 text-sm text-plum">
+                                {nudge} <Link to="/shop" className="underline underline-offset-4">Add more</Link>
+                            </p>
+                        )}
                         <p className="mt-4 border-t border-stone pt-4 text-xs leading-relaxed text-muted">
                             {freeShipping
                                 ? `Free shipping on orders of ${shipping.freeFromItems} or more items.`

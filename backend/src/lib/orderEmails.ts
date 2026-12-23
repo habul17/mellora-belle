@@ -67,6 +67,10 @@ function itemsTable(order: EmailOrder) {
                 <td style="padding:8px 12px 4px 0">Subtotal</td>
                 <td style="padding:8px 0 4px;text-align:right">${rupees(order.subtotal)}</td>
             </tr>
+            ${order.discount ? `<tr>
+                <td style="padding:4px 12px 4px 0">Combo offer: ${escapeHtml(order.offerName ?? "")}</td>
+                <td style="padding:4px 0;text-align:right">−${rupees(order.discount)}</td>
+            </tr>` : ""}
             <tr>
                 <td style="padding:4px 12px 4px 0">Shipping</td>
                 <td style="padding:4px 0;text-align:right">${order.shippingCost ? rupees(order.shippingCost) : "Free"}</td>
@@ -130,6 +134,21 @@ export function orderShippedEmail(order: EmailOrder) {
                 Tracking number: ${escapeHtml(order.trackingNumber ?? "")}
             </p>
             ${tracking}
+            <p><a href="${orderLink(order)}">View your order</a></p>
+            ${footer()}`
+    };
+}
+
+export function orderDeliveredEmail(order: EmailOrder) {
+    return {
+        subject: `Order #${order.number} was delivered – ${store.name}`,
+        html: `
+            <p>Hi ${escapeHtml(order.fullName)},</p>
+            <p>The courier tells us your order #${order.number} has been delivered. We hope you love it!</p>
+            <p>${itemsList(order)}</p>
+            <p>If anything arrived damaged, defective or wrong, tell us within ${store.returnWindowDays} days
+            of delivery from your order page, and we'll replace it or refund you.
+            Not received it? Reply to this email and we'll chase the courier.</p>
             <p><a href="${orderLink(order)}">View your order</a></p>
             ${footer()}`
     };
@@ -227,6 +246,7 @@ function buildEmail(kind: OrderEmailKind, order: EmailOrder) {
     switch (kind) {
         case "ORDER_CONFIRMED": return { to: order.user.email, ...orderConfirmedEmail(order) };
         case "ORDER_SHIPPED": return { to: order.user.email, ...orderShippedEmail(order) };
+        case "ORDER_DELIVERED": return { to: order.user.email, ...orderDeliveredEmail(order) };
         case "CANCELLATION_REQUESTED": return { to: store.email, ...requestForShopEmail(order, "cancel") };
         case "RETURN_REQUESTED": return { to: store.email, ...requestForShopEmail(order, "return") };
         case "ORDER_CANCELLED": return { to: order.user.email, ...orderCancelledEmail(order) };
@@ -303,4 +323,13 @@ export async function sendQueuedOrderEmails() {
             reportError(err, `Could not process order email ${id}`);
         }
     }
+}
+
+// When the next unsent email is due, or null if none is owed.
+export async function nextOrderEmailAt() {
+    const next = await prisma.orderEmail.aggregate({
+        where: { sentAt: null, attempts: { lt: MAX_ATTEMPTS } },
+        _min: { nextAttemptAt: true },
+    });
+    return next._min.nextAttemptAt;
 }

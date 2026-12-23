@@ -1,9 +1,11 @@
 import { Link } from "react-router-dom"
 import { ButtonLink, Container, ErrorState, SlowHint } from "../components/ui"
 import { ProductGrid, ProductGridSkeleton } from "../components/ProductCard"
+import { OffersSection } from "../components/Offers"
 import { ReelsSection } from "../components/Reels"
 import { ChatIcon, LockIcon, ReturnIcon, TruckIcon } from "../components/icons"
-import { useProducts } from "../lib/useProducts"
+import { possibleOffers } from "../lib/offers"
+import { DOWN_TITLE, useProducts } from "../lib/useProducts"
 import { usePageTitle } from "../lib/usePageTitle"
 import { sized, srcSet } from "../lib/images"
 import { business, shipping } from "../lib/business"
@@ -28,7 +30,7 @@ const PROMISES = [
 
 function Home() {
     usePageTitle(null);
-    const { products, error, down } = useProducts();
+    const { products, offers, error, down } = useProducts();
 
     return (
         <main>
@@ -77,6 +79,8 @@ function Home() {
                 </Container>
             </section>
 
+            {products && <OffersSection offers={possibleOffers(offers, products)} />}
+
             <section className="pt-16 sm:pt-24">
                 <Container>
                     <div className="mb-10 flex items-end justify-between gap-4">
@@ -89,7 +93,7 @@ function Home() {
                         </Link>
                     </div>
 
-                    {error ? <ErrorState message={error} title={down ? "We'll be back shortly" : undefined} /> : products ? (
+                    {error ? <ErrorState message={error} title={down ? DOWN_TITLE : undefined} /> : products ? (
                         <ProductGrid products={products} />
                     ) : (
                         <>

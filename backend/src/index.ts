@@ -20,14 +20,19 @@ import { normalizeEmail, isValidEmail, passwordProblem, findUserByEmail, startSe
 import { LoginCodeError, sendLoginCode, verifyLoginCode } from "./lib/loginCodes.js"
 import { authenticator } from "otplib"
 import QRCode from "qrcode"
+import { sendFailure, SHOP_DOWN } from "./lib/databaseDown.js"
+import { cached, writeEnded, writeStarted } from "./lib/catalogCache.js"
+import { jobsSoon, startJobs } from "./lib/jobs.js"
+import { databaseReady } from "./lib/migrations.js"
+import { activeOffers, bestOffer, listAdminOffers, updateOffer } from "./lib/offers.js"
 import helmet from "helmet"
 import { checkEnv } from "./lib/env.js"
-import { readBody, twoFactorConfirmBody, loginBody, loginCodeBody, verifyLoginCodeBody, forgotPasswordBody, resetPasswordBody, addToCartBody, updateCartItemBody, stockBody, productBody, newProductBody, addSizeBody, categoryBody, reelBody, checkoutBody, cancelRequestBody, returnRequestBody, declineBody, refundBody, orderStatusBody, razorpayWebhookBody, courierWebhookBody, MAX_PER_ITEM } from "./lib/validate.js"
+import { readBody, twoFactorConfirmBody, loginBody, loginCodeBody, verifyLoginCodeBody, forgotPasswordBody, resetPasswordBody, addToCartBody, updateCartItemBody, stockBody, productBody, newProductBody, offerBody, addSizeBody, categoryBody, reelBody, checkoutBody, cancelRequestBody, returnRequestBody, declineBody, refundBody, orderStatusBody, razorpayWebhookBody, courierWebhookBody, MAX_PER_ITEM } from "./lib/validate.js"
 import { loginLimits, loginCodeLimits, verifyLoginCodeLimit, forgotPasswordLimits, resetPasswordLimit, refreshLimit, checkoutLimit, orderRequestLimit } from "./lib/rateLimits.js"
 import { sitemapXml } from "./lib/seo.js"
 import { audit } from "./lib/audit.js"
 import { checkShiprocketLogin, shiprocketEnabled } from "./lib/shiprocket.js"
-import { queueBooking, stopBooking, retryShipment, processShipments, processShipmentsSoon, applyCourierUpdate, parseShiprocketTime, ShipmentActionError } from "./lib/shipments.js"
+import { queueBooking, stopBooking, retryShipment, processShipmentsSoon, applyCourierUpdate, parseShiprocketTime, ShipmentActionError } from "./lib/shipments.js"
 import { ProductAdminError, createProduct, updateProduct, addSize, createCategory, listAdminProducts } from "./lib/productAdmin.js"
 import { listReels, listAdminReels, createReel, deleteReel } from "./lib/reels.js"
 import { siteOrigins, siteUrl } from "./lib/site.js"
@@ -64,6 +69,26 @@ app.use(express.json({
 // credentials: the browser may send and receive the refresh cookie, but only
 // for the shop's own address(es) in FRONTEND_URL.
 app.use(cors({ origin: siteOrigins(), credentials: true }))
+
+// Everything but /health needs the database, up to date with this code.
+app.use(async (req, res, next) => {
+    if (req.path === "/health" || await databaseReady()) return next();
+    res.status(503).json({ error: SHOP_DOWN });
+})
+
+// Any request that can change something: the saved product list is out of
+// date afterwards, and there may be background work (a hold to expire, an
+// email to send).
+app.use((req, res, next) => {
+    if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
+    writeStarted();
+    res.once("close", () => {
+        // Refused at the door (bots trying random addresses): nothing changed.
+        writeEnded(![401, 404].includes(res.statusCode));
+        if (res.statusCode < 400) jobsSoon();
+    });
+    next();
+})
 
 // The refresh cookie goes along with any request to /auth, even one another
 // site triggers. A custom header can't be added cross-site without a CORS
@@ -129,8 +154,7 @@ app.post("/login", ...loginLimits, async (req, res) => {
         const accessToken = await startSession(res, user);
         res.json({ accessToken });
     } catch (err) {
-        reportError(err);
-        res.status(500).json({ error: "something went wrong" })
+        sendFailure(res, err);
     }
 })
 
@@ -152,8 +176,7 @@ app.post("/login-code", ...loginCodeLimits, async (req, res) => {
         if (err instanceof LoginCodeError) {
             return res.status(err.httpStatus).json({ error: err.message });
         }
-        reportError(err);
-        res.status(500).json({ error: "Something went wrong" });
+        sendFailure(res, err);
     }
 })
 
@@ -172,8 +195,7 @@ app.post("/login-code/verify", verifyLoginCodeLimit, async (req, res) => {
         if (err instanceof LoginCodeError) {
             return res.status(err.httpStatus).json({ error: err.message });
         }
-        reportError(err);
-        res.status(500).json({ error: "Something went wrong" });
+        sendFailure(res, err);
     }
 })
 
@@ -218,8 +240,7 @@ app.post("/forgot-password", ...forgotPasswordLimits, async (req, res) => {
         res.json({ message: "If that email exists, a reset link has been sent" })
 
     } catch (err) {
-        reportError(err);
-        res.status(500).json({ error: "Something went wrong" });
+        sendFailure(res, err);
     }
 })
 
@@ -238,8 +259,7 @@ app.post("/auth/refresh", refreshLimit, async (req, res) => {
         }
         res.json({ accessToken });
     } catch (err) {
-        reportError(err);
-        res.status(500).json({ error: "Something went wrong" });
+        sendFailure(res, err);
     }
 })
 
@@ -252,8 +272,7 @@ app.post("/auth/logout", async (req, res) => {
         await endSession(req, res);
         res.json({ message: "Logged out" });
     } catch (err) {
-        reportError(err);
-        res.status(500).json({ error: "Something went wrong" });
+        sendFailure(res, err);
     }
 })
 
@@ -295,10 +314,7 @@ app.post("/admin/2fa/setup", requireAuth, requireAdmin, async (req, res) => {
         res.json({ secret, qrCodeImage });
 
     } catch (err) {
-        reportError(err);
-        res.status(500).json({
-            error: "Something went wrong"
-        });
+        sendFailure(res, err);
     }
 })
 
@@ -386,31 +402,36 @@ app.post("/reset-password", resetPasswordLimit, async (req, res) => {
         res.json({ message: "Password reset Successful " })
 
     } catch (err) {
-        reportError(err);
-        res.status(500).json({ error: "Something went wrong" })
+        sendFailure(res, err);
     }
 })
 
 // Only products switched on (isActive) are for sale. One that's switched off
 // disappears from the shop, its page and the sitemap, but old orders keep it.
+// The offers come along so the cart can show the saving.
+const publicCatalog = () => cached("catalog", async () => {
+    const [products, offers] = await Promise.all([
+        prisma.product.findMany({
+            where: { isActive: true },
+            include: { category: true, variants: true },
+            orderBy: { name: "asc" }
+        }),
+        activeOffers(),
+    ]);
+    return { products, offers };
+});
+
 app.get("/products", async (req, res) => {
 
-    const getProducts = await prisma.product.findMany({
-        where: { isActive: true },
-        include: { category: true, variants: true },
-        orderBy: { name: "asc" }
-    });
-
-    res.json({
-        products: getProducts
-    })
+    res.json(await publicCatalog());
 })
 
 app.get("/products/:slug", async (req, res) => {
 
-    const getProduct = await prisma.product.findUnique({ where: { slug: req.params.slug }, include: { category: true, variants: true } });
+    const { products } = await publicCatalog();
+    const getProduct = products.find((product) => product.slug === req.params.slug);
 
-    if (!getProduct || !getProduct.isActive) {
+    if (!getProduct) {
         return res.status(404).json({
             error: "Product not found"
         })
@@ -432,8 +453,7 @@ function productAdminFailed(res: express.Response, err: unknown) {
     if (err instanceof ProductAdminError) {
         return res.status(err.httpStatus).json({ error: err.message });
     }
-    reportError(err);
-    res.status(500).json({ error: "Something went wrong" });
+    sendFailure(res, err);
 }
 
 app.post("/admin/products", requireAuth, requireAdmin, async (req, res) => {
@@ -499,9 +519,33 @@ app.post("/admin/categories", requireAuth, requireAdmin, async (req, res) => {
     }
 })
 
+app.get("/admin/offers", requireAuth, requireAdmin, async (req, res) => {
+    res.json({ offers: await listAdminOffers() });
+})
+
+app.patch("/admin/offers/:id", requireAuth, requireAdmin, async (req, res) => {
+    const body = readBody(offerBody, req, res);
+    if (!body) return;
+    const id = req.params.id;
+
+    if (!id || Array.isArray(id)) return res.status(400).json({ error: "Invalid id" });
+
+    try {
+        const { before, offer } = await updateOffer(id, body);
+        await audit((req as any).user.userId, "offer.update", "Offer", id, {
+            name: offer.name,
+            discount: { from: before.discount, to: offer.discount },
+            isActive: { from: before.isActive, to: offer.isActive },
+        });
+        res.json({ offer });
+    } catch (err) {
+        productAdminFailed(res, err);
+    }
+})
+
 // The home page's reels, newest first.
 app.get("/reels", async (req, res) => {
-    res.json({ reels: await listReels() });
+    res.json({ reels: await cached("reels", listReels) });
 })
 
 app.get("/admin/reels", requireAuth, requireAdmin, async (req, res) => {
@@ -559,8 +603,7 @@ app.patch("/variants/:id/stock", requireAuth, requireAdmin, async (req, res) => 
         if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2025") {
             return res.status(404).json({ error: "Variant not found" })
         }
-        reportError(err);
-        res.status(500).json({ error: "Something went wrong" })
+        sendFailure(res, err);
     }
 
 
@@ -608,10 +651,7 @@ app.post("/cart/items", requireAuth, async (req, res) => {
         res.json({ cartItem });
 
     } catch (err) {
-        reportError(err);
-        res.status(500).json({
-            error: "Something went wrong"
-        })
+        sendFailure(res, err);
 
     }
 })
@@ -640,8 +680,7 @@ app.get("/cart", requireAuth, async (req, res) => {
         res.json({ cart });
 
     } catch (err) {
-        reportError(err);
-        res.status(500).json({ error: "Something went wrong" });
+        sendFailure(res, err);
     }
 })
 
@@ -680,8 +719,7 @@ app.patch("/cart/items/:id", requireAuth, async (req, res) => {
         res.json({ cartItem: updatedItem });
 
     } catch (err) {
-        reportError(err);
-        res.status(500).json({ error: "Something went wrong" });
+        sendFailure(res, err);
     }
 
 });
@@ -707,13 +745,11 @@ app.delete("/cart/items/:id", requireAuth, async (req, res) => {
         res.json({ message: "Item removed from cart" });
 
     } catch (err) {
-        reportError(err);
-        res.status(500).json({ error: "Something went wrong" });
+        sendFailure(res, err);
     }
 });
 
 const RESERVATION_MINUTES = Number(process.env.RESERVATION_MINUTES) || 15;
-const CLEANUP_INTERVAL_MINUTES = 1;
 
 // A pending order is a snapshot of the cart taken when checkout started.
 // If the cart has changed since, that snapshot is stale and must be rebuilt.
@@ -727,6 +763,16 @@ function sameContents(
         items.map((i) => `${i.variantId}:${i.quantity}`).sort().join("|");
 
     return key(orderItems) === key(cartItems);
+}
+
+// What the combo offers look at: a cart line, or an order line with the price
+// it was placed at.
+function offerLines(items: { quantity: number; price?: number; variant: { priceOverride: number | null; product: { basePrice: number; categoryId: string } } }[]) {
+    return items.map((item) => ({
+        quantity: item.quantity,
+        price: item.price ?? item.variant.priceOverride ?? item.variant.product.basePrice,
+        categoryId: item.variant.product.categoryId,
+    }));
 }
 
 app.post("/checkout", requireAuth, checkoutLimit, async (req, res) => {
@@ -765,6 +811,9 @@ app.post("/checkout", requireAuth, checkoutLimit, async (req, res) => {
         });
 
         if (existingOrder) {
+            // Likewise an offer switched on or off, or changed, meanwhile.
+            const offerNow = bestOffer(offerLines(existingOrder.items), await activeOffers());
+            const discountChanged = (offerNow?.discount ?? 0) !== existingOrder.discount;
             const contentsChanged = cartItems.length > 0 && !sameContents(existingOrder.items, cartItems);
             // A new address can land in another shipping zone. If the payment
             // window was already opened, its Razorpay order is for the old
@@ -772,8 +821,8 @@ app.post("/checkout", requireAuth, checkoutLimit, async (req, res) => {
             const shippingChanged =
                 shippingCost(itemCount(existingOrder.items), String(pincode)) !== existingOrder.shippingCost;
 
-            if (contentsChanged || (shippingChanged && cartItems.length > 0)) {
-                // The cart or the shipping changed after checkout started, so
+            if (contentsChanged || ((shippingChanged || discountChanged) && cartItems.length > 0)) {
+                // The cart, the shipping or the offer changed after checkout started, so
                 // the reservation no longer matches what the customer expects
                 // to pay for. Give the stale stock back and build a fresh order below.
                 await cancelAndReleaseStock(existingOrder);
@@ -800,6 +849,9 @@ app.post("/checkout", requireAuth, checkoutLimit, async (req, res) => {
         if (cartItems.length === 0) {
             return res.status(400).json({ error: "Your cart is empty" });
         }
+
+        const offer = bestOffer(offerLines(cartItems), await activeOffers());
+        const discount = offer?.discount ?? 0;
 
         const order = await prisma.$transaction(async (tx) => {
             const orderItems: { variantId: string; quantity: number; price: number }[] = [];
@@ -832,8 +884,10 @@ app.post("/checkout", requireAuth, checkoutLimit, async (req, res) => {
                 data: {
                     userId,
                     subtotal,
+                    discount,
+                    offerName: offer?.name ?? null,
                     shippingCost: shipping,
-                    totalAmount: subtotal + shipping,
+                    totalAmount: subtotal - discount + shipping,
                     fullName,
                     phone: String(phone),
                     addressLine1,
@@ -860,8 +914,7 @@ app.post("/checkout", requireAuth, checkoutLimit, async (req, res) => {
                 error: `Sorry, ${err.message.replace("UNAVAILABLE:", "")} is no longer available. Please remove it from your cart.`
             });
         }
-        reportError(err);
-        res.status(500).json({ error: "Something went wrong" });
+        sendFailure(res, err);
     }
 });
 
@@ -937,8 +990,7 @@ app.post("/orders/:id/payment", requireAuth, checkoutLimit, async (req, res) => 
         if (err instanceof Error && err.message === "RAZORPAY_KEYS_MISSING") {
             return res.status(500).json({ error: "Payments are not configured yet" });
         }
-        reportError(err);
-        res.status(500).json({ error: "Something went wrong" });
+        sendFailure(res, err);
     }
 });
 
@@ -976,8 +1028,7 @@ app.post("/orders/:id/confirm-payment", requireAuth, checkoutLimit, async (req, 
         });
 
     } catch (err) {
-        reportError(err);
-        res.status(500).json({ error: "Something went wrong" });
+        sendFailure(res, err);
     }
 });
 
@@ -996,8 +1047,7 @@ app.get("/orders", requireAuth, async (req, res) => {
         res.json({ orders: orders.map(toOrderView) });
 
     } catch (err) {
-        reportError(err);
-        res.status(500).json({ error: "Something went wrong" });
+        sendFailure(res, err);
     }
 });
 
@@ -1019,8 +1069,7 @@ app.get("/orders/:id", requireAuth, async (req, res) => {
         res.json({ order: toOrderView(order) });
 
     } catch (err) {
-        reportError(err);
-        res.status(500).json({ error: "Something went wrong" });
+        sendFailure(res, err);
     }
 });
 
@@ -1041,8 +1090,7 @@ app.get("/admin/orders", requireAuth, requireAdmin, async (req, res) => {
         res.json({ orders: orders.map(toAdminOrderView), shiprocket: shiprocketEnabled() });
 
     } catch (err) {
-        reportError(err);
-        res.status(500).json({ error: "Something went wrong" });
+        sendFailure(res, err);
     }
 });
 
@@ -1125,6 +1173,13 @@ app.patch("/admin/orders/:id/status", requireAuth, requireAdmin, async (req, res
                 await stopBooking(tx, id, "shipped-by-hand");
             }
 
+            if (status === "DELIVERED") {
+                await tx.orderEmail.createMany({
+                    data: [{ orderId: id, kind: "ORDER_DELIVERED" }],
+                    skipDuplicates: true
+                });
+            }
+
             return true;
         });
 
@@ -1141,7 +1196,7 @@ app.patch("/admin/orders/:id/status", requireAuth, requireAdmin, async (req, res
         // Through JSON so the shipped-at date is stored as text.
         await audit((req as any).user.userId, "order.status", "Order", id, JSON.parse(JSON.stringify({ from, to: status, ...tracking })));
 
-        if (status === "SHIPPED") {
+        if (status === "SHIPPED" || status === "DELIVERED") {
             sendQueuedOrderEmails().catch((err) => reportError(err, "Sending order emails failed"));
         }
         processShipmentsSoon();
@@ -1151,8 +1206,7 @@ app.patch("/admin/orders/:id/status", requireAuth, requireAdmin, async (req, res
         res.json({ order: toAdminOrderView(order) });
 
     } catch (err) {
-        reportError(err);
-        res.status(500).json({ error: "Something went wrong" });
+        sendFailure(res, err);
     }
 });
 
@@ -1185,8 +1239,7 @@ async function orderRequestRoute(
         if (err instanceof OrderRequestError) {
             return res.status(err.httpStatus).json({ error: err.message });
         }
-        reportError(err);
-        res.status(500).json({ error: "Something went wrong" });
+        sendFailure(res, err);
     }
 }
 
@@ -1242,8 +1295,7 @@ app.post("/admin/orders/:id/shipment", requireAuth, requireAdmin, async (req, re
         if (err instanceof ShipmentActionError) {
             return res.status(err.httpStatus).json({ error: err.message });
         }
-        reportError(err);
-        res.status(500).json({ error: "Something went wrong" });
+        sendFailure(res, err);
     }
 });
 
@@ -1295,10 +1347,9 @@ app.post("/webhooks/courier", async (req, res) => {
         res.json({ received: true, result });
 
     } catch (err) {
-        reportError(err);
         // A 500 makes Shiprocket try again later, which is what we want if
         // our own database was briefly unavailable.
-        res.status(500).json({ error: "Something went wrong" });
+        sendFailure(res, err);
     }
 });
 
@@ -1380,10 +1431,9 @@ app.post("/webhooks/razorpay", async (req, res) => {
         res.json({ received: true });
 
     } catch (err) {
-        reportError(err);
         // A 500 tells Razorpay to retry, which is what we want if our own
         // database was briefly unavailable.
-        res.status(500).json({ error: "Something went wrong" });
+        sendFailure(res, err);
     }
 });
 
@@ -1398,7 +1448,7 @@ app.get("/health", (req, res) => {
 // robots.txt is a fixed file in frontend/public instead: Render answers it with
 // "Disallow: /" while this server sleeps.
 app.get("/sitemap.xml", async (req, res) => {
-    res.type("application/xml").send(await sitemapXml());
+    res.type("application/xml").send(await cached("sitemap", sitemapXml));
 })
 
 // Anything no route above matched.
@@ -1419,10 +1469,12 @@ app.use((err: unknown, req: express.Request, res: express.Response, next: expres
         return res.status(413).json({ error: "The request is too large" });
     }
 
-    reportError(err, `${req.method} ${req.path} failed`);
-
-    if (res.headersSent) return next(err);
-    res.status(500).json({ error: "Something went wrong" });
+    const what = `${req.method} ${req.path} failed`;
+    if (res.headersSent) {
+        reportError(err, what);
+        return next(err);
+    }
+    sendFailure(res, err, what);
 });
 
 process.on("unhandledRejection", (reason) => {
@@ -1430,13 +1482,7 @@ process.on("unhandledRejection", (reason) => {
 });
 
 
-setInterval(() => {
-    releaseExpiredReservations().catch((err) => reportError(err, "Reservation cleanup failed"));
-    // Retries any order email whose first send failed.
-    sendQueuedOrderEmails().catch((err) => reportError(err, "Sending queued emails failed"));
-    // Books packed orders with Shiprocket, retrying failures.
-    processShipments().catch((err) => reportError(err, "Processing shipments failed"));
-}, CLEANUP_INTERVAL_MINUTES * 60 * 1000);
+startJobs();
 
 app.listen(process.env.PORT || 4000, () => {
     console.log(`Server Running On Port ${process.env.PORT || 4000}`);

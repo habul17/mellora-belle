@@ -8,10 +8,10 @@ import { Skeleton } from "./ui"
 const GRID = "grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 lg:grid-cols-3 lg:gap-x-8";
 const SIZES = "(min-width: 1024px) 30vw, 50vw";
 
-export function ProductGrid({ products }: { products: Product[] }) {
+export function ProductGrid({ products, eager = true }: { products: Product[]; eager?: boolean }) {
     return (
         <div className={GRID}>
-            {products.map((product, i) => <ProductCard key={product.id} product={product} eager={i < 2} />)}
+            {products.map((product, i) => <ProductCard key={product.id} product={product} eager={eager && i < 2} />)}
         </div>
     );
 }

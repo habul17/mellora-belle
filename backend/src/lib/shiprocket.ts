@@ -125,6 +125,7 @@ export type ShiprocketOrderInput = {
     phone: string;
     items: { name: string; sku: string; units: number; sellingPrice: number }[];
     subTotal: number;
+    discount: number;
     shippingCharges: number;
     weightKg: number;
     lengthCm: number;
@@ -156,6 +157,7 @@ export async function createOrder(input: ShiprocketOrderInput) {
         })),
         payment_method: "Prepaid",
         shipping_charges: input.shippingCharges,
+        total_discount: input.discount,
         sub_total: input.subTotal,
         length: input.lengthCm,
         breadth: input.breadthCm,

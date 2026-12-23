@@ -4,8 +4,11 @@ import { Link, useParams } from "react-router-dom"
 import { addToGuestCart } from "../lib/guestCart"
 import { getToken, authFetch } from "../lib/api"
 import { announceCartChange } from "../lib/cartCount"
-import { bySize, fetchProduct, isSoldOut } from "../lib/products"
+import { bySize, fetchProduct, isSoldOut, ServerDownError } from "../lib/products"
 import type { Product } from "../lib/products"
+import { DOWN_MESSAGE, DOWN_TITLE, useProducts } from "../lib/useProducts"
+import { possibleOffers } from "../lib/offers"
+import { ProductGrid } from "../components/ProductCard"
 import { formatPrice, percentOff } from "../lib/format"
 import { sized, srcSet } from "../lib/images"
 import { usePageTitle } from "../lib/usePageTitle"
@@ -29,6 +32,7 @@ function ProductDetail() {
     const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
     const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
     const [adding, setAdding] = useState(false);
+    const { products, offers } = useProducts();
 
     // Moving to another product starts over: nothing selected, no old message.
     if (loadedSlug !== slug) {
@@ -50,11 +54,13 @@ function ProductDetail() {
                 setProduct(found);
                 if (found) trackViewItem({ id: found.id, name: found.name, price: found.basePrice, quantity: 1 });
             })
-            .catch(() => { if (live) setError("We couldn't load this piece. Check your connection and try again."); });
+            .catch((err) => {
+                if (live) setError(err instanceof ServerDownError ? DOWN_MESSAGE : "We couldn't load this piece. Check your connection and try again.");
+            });
         return () => { live = false; };
     }, [slug]);
 
-    if (error) return <ErrorState message={error} />;
+    if (error) return <ErrorState message={error} title={error === DOWN_MESSAGE ? DOWN_TITLE : undefined} />;
     if (product === undefined) return <ProductSkeleton />;
     if (product === null) {
         return (
@@ -116,8 +122,12 @@ function ProductDetail() {
         }
     }
 
+    // The best saving on offer, for the line under the price.
+    const topOffer = possibleOffers(offers, products ?? []).sort((a, b) => a.minItems - b.minItems)[0];
+
     return (
         <main>
+            <ProductStructuredData product={product} />
             <Container className="pt-6 sm:pt-10">
                 <nav className="mb-6 text-xs tracking-[0.14em] text-muted uppercase" aria-label="Breadcrumb">
                     <Link to="/shop" className="hover:text-ink">Shop</Link>
@@ -144,6 +154,11 @@ function ProductDetail() {
                         <p className="mt-2 text-sm text-muted">
                             Free shipping on {shipping.freeFromItems} or more items. <Link to="/shipping" className={linkClass}>See rates</Link>
                         </p>
+                        {topOffer && !soldOut && (
+                            <p className="mt-1 text-sm text-plum">
+                                Buy any {topOffer.minItems} items and save {formatPrice(topOffer.discount)}. More items save more.
+                            </p>
+                        )}
 
                         {colours.length > 0 && (
                             <p className="mt-8 text-sm"><span className="text-muted">Colour:</span> {colours.join(", ")}</p>
@@ -239,9 +254,53 @@ function ProductDetail() {
                         </div>
                     </div>
                 </div>
+                <GoesWellWith product={product} products={products ?? []} />
             </Container>
         </main>
     );
+}
+
+// Other pieces to look at, different categories first (a combo needs a mix).
+// Always the same order for the same product, so nothing jumps about.
+function GoesWellWith({ product, products }: { product: Product; products: Product[] }) {
+    const others = products.filter((p) => p.id !== product.id && !isSoldOut(p));
+    const picks = [
+        ...others.filter((p) => p.categoryId !== product.categoryId),
+        ...others.filter((p) => p.categoryId === product.categoryId),
+    ].slice(0, 4);
+    if (picks.length === 0) return null;
+
+    return (
+        // Two by two on phones; one row of three on wide screens.
+        <section className="mt-20 lg:[&_a:nth-child(4)]:hidden" aria-labelledby="goes-with">
+            <h2 id="goes-with" className="mb-8 text-3xl sm:text-4xl">You may also like</h2>
+            <ProductGrid products={picks} eager={false} />
+        </section>
+    );
+}
+
+// Lets Google show the price and "In stock" in its results.
+function ProductStructuredData({ product }: { product: Product }) {
+    const data = {
+        "@context": "https://schema.org",
+        "@type": "Product",
+        name: product.name,
+        description: product.description,
+        image: product.images.map((src) => sized(src, 1200)),
+        brand: { "@type": "Brand", name: business.name },
+        ...(product.category && { category: product.category.name }),
+        offers: {
+            "@type": "Offer",
+            url: `https://www.mellorabelle.com/products/${product.slug}`,
+            priceCurrency: "INR",
+            price: product.basePrice,
+            itemCondition: "https://schema.org/NewCondition",
+            availability: `https://schema.org/${isSoldOut(product) ? "OutOfStock" : "InStock"}`,
+            seller: { "@type": "Organization", name: business.name },
+        },
+    };
+    // Escaped, so no product text can close the script tag.
+    return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }} />;
 }
 
 const SIZE_HELP = "We can't take returns for a size that doesn't fit. If you're between sizes, " +

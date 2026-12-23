@@ -8,4 +8,5 @@ export const store = {
     dispatchDays: "1-2 working days",
     deliveryDays: "3-7 working days",
     refundDays: "5-7 working days",
+    returnWindowDays: 2,
 };

@@ -21,6 +21,8 @@ export type OrderView = {
     status: OrderStatus;
     refundNeeded: boolean;
     subtotal: number;
+    discount: number;
+    offerName: string | null;
     shippingCost: number;
     totalAmount: number;
     createdAt: string;

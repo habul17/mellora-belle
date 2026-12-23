@@ -207,7 +207,9 @@ function bookingInput(order: BookingOrder, round: number): shiprocket.Shiprocket
             units: item.quantity,
             sellingPrice: item.price,
         })),
-        subTotal: order.subtotal,
+        // Shiprocket wants the sum after any discount, and the discount itself.
+        subTotal: order.subtotal - order.discount,
+        discount: order.discount,
         shippingCharges: order.shippingCost,
         weightKg: Math.max(0.1, Math.round(grams / 10) / 100),
         lengthCm: PARCEL_CM.length,
@@ -381,6 +383,16 @@ export async function processShipments() {
     }
 }
 
+// When the next booking or cancellation is due, or null if there's none.
+export async function nextShipmentAt() {
+    if (!shiprocketEnabled()) return null;
+    const next = await prisma.shipment.aggregate({
+        where: { status: { in: ["BOOKING", "CANCELLING"] } },
+        _min: { nextAttemptAt: true },
+    });
+    return next._min.nextAttemptAt;
+}
+
 export function processShipmentsSoon() {
     processShipments().catch((err) => reportError(err, "Processing shipments failed"));
 }
@@ -462,12 +474,17 @@ export async function applyCourierUpdate(update: CourierUpdate): Promise<"unknow
     }
 
     if (step === "DELIVERED") {
-        await prisma.$transaction(async (tx) => {
+        const delivered = await prisma.$transaction(async (tx) => {
             // The pickup update never came: it did ship. Too late for the "on
             // its way" email, so none is sent.
             await tx.order.updateMany({ where: { id: orderId, status: "PACKED" }, data: { status: "SHIPPED", shippedAt: at } });
-            await tx.order.updateMany({ where: { id: orderId, status: "SHIPPED" }, data: { status: "DELIVERED", deliveredAt: at } });
+            const result = await tx.order.updateMany({ where: { id: orderId, status: "SHIPPED" }, data: { status: "DELIVERED", deliveredAt: at } });
+            if (result.count > 0) {
+                await tx.orderEmail.createMany({ data: [{ orderId, kind: "ORDER_DELIVERED" }], skipDuplicates: true });
+            }
+            return result.count > 0;
         });
+        if (delivered) sendQueuedOrderEmails().catch((err) => reportError(err, "Sending order emails failed"));
     }
 
     return "recorded";

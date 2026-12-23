@@ -40,6 +40,17 @@ function Pricing() {
             </section>
 
             <section>
+                <h2>Combo offers</h2>
+                <p>
+                    When a combo offer is running, it's shown on the home page and the saving
+                    comes off in your cart automatically. Each order gets one offer, the biggest
+                    it qualifies for, and it can't be combined with any other discount. Offers
+                    depend on stock and can change or end at any time; you always pay the total
+                    shown at checkout.
+                </p>
+            </section>
+
+            <section>
                 <h2>How to pay</h2>
                 <p>
                     All orders are paid online at checkout through Razorpay, using UPI, a debit

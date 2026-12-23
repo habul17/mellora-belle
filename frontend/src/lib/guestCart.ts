@@ -12,6 +12,10 @@ export type GuestCartItem = {
     color: string;
 };
 
+// The most of one size in a cart. Must match MAX_PER_ITEM in
+// backend/src/lib/validate.ts.
+export const MAX_PER_ITEM = 10;
+
 export function getGuestCart(): GuestCartItem[] {
     const raw = localStorage.getItem("guestCart");
     if (!raw) return [];
@@ -36,7 +40,7 @@ export function addToGuestCart(item: GuestCartItem) {
     const existing = cart.find((i) => i.variantId === item.variantId);
 
     if (existing) {
-        existing.quantity += item.quantity;
+        existing.quantity = Math.min(MAX_PER_ITEM, existing.quantity + item.quantity);
     } else {
         cart.push(item);
     }

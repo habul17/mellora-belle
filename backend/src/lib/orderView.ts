@@ -29,6 +29,8 @@ export function toOrderView(order: ViewableOrder) {
         refundNeeded: !order.refundedAt && !order.replacementSentAt &&
             ((order.status === "CANCELLED" && order.payment?.status === "PAID") || order.status === "RETURNED"),
         subtotal: order.subtotal,
+        discount: order.discount,
+        offerName: order.offerName,
         shippingCost: order.shippingCost,
         totalAmount: order.totalAmount,
         createdAt: order.createdAt,

@@ -1,5 +1,6 @@
 // The shape GET /products and GET /products/:slug send back.
 import { API } from "./api"
+import type { Offer } from "./offers"
 
 export type Variant = {
     id: string;
@@ -22,6 +23,7 @@ export type Product = {
     basePrice: number;
     compareAtPrice: number | null;
     images: string[];
+    categoryId: string;
     category: { name: string; slug: string } | null;
     variants: Variant[];
 };
@@ -50,18 +52,21 @@ function withText(product: Product): Product {
 // opposed to the visitor's own connection failing.
 export class ServerDownError extends Error {}
 
-export async function fetchProducts(): Promise<Product[]> {
+export type Catalog = { products: Product[]; offers: Offer[] };
+
+export async function fetchCatalog(): Promise<Catalog> {
     const response = await fetch(`${API}/products`);
     if (response.status >= 500) throw new ServerDownError("The shop is down");
     const data = await response.json();
     if (!Array.isArray(data.products)) throw new Error(data.error ?? "Could not load products");
-    return data.products.map(withText);
+    return { products: data.products.map(withText), offers: data.offers ?? [] };
 }
 
 // Null when there's no such product (a mistyped or old link).
 export async function fetchProduct(slug: string): Promise<Product | null> {
     const response = await fetch(`${API}/products/${encodeURIComponent(slug)}`);
     if (response.status === 404) return null;
+    if (response.status >= 500) throw new ServerDownError("The shop is down");
     const data = await response.json();
     if (!data.product) throw new Error(data.error ?? "Could not load this product");
     return withText(data.product);

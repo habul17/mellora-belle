@@ -55,6 +55,13 @@ function Header() {
         setMenuOpen(false);
     }
 
+    useEffect(() => {
+        if (!menuOpen) return;
+        const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); };
+        document.addEventListener("keydown", onKey);
+        return () => document.removeEventListener("keydown", onKey);
+    }, [menuOpen]);
+
     async function handleLogOut() {
         setMenuOpen(false);
         await logOut();
