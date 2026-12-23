@@ -10,7 +10,7 @@ function AdminPage({ title, error, loading = false, children }:
     usePageTitle(`${title} (admin)`, { missing: true });
 
     return (
-        <main className="admin">
+        <div className="admin">
             <AdminNav />
             <h1>{title}</h1>
             {error ? (
@@ -21,7 +21,7 @@ function AdminPage({ title, error, loading = false, children }:
             ) : loading ? (
                 <div className="py-10 text-center"><Spinner /><p className="sr-only">Loading</p><SlowHint /></div>
             ) : children}
-        </main>
+        </div>
     );
 }
 

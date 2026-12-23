@@ -29,6 +29,8 @@ type CartLine = {
     color: string;
     // Why this line can't be bought as it is.
     problem: string | null;
+    // How many are left, when that's known.
+    stock: number | null;
 };
 
 // What GET /cart sends back for each item.
@@ -66,7 +68,7 @@ async function guestLines(): Promise<CartLine[]> {
     }
 
     return items.map((item) => {
-        const line = { ...item, id: item.variantId, slug: item.slug ?? null, categoryId: null, problem: null };
+        const line = { ...item, id: item.variantId, slug: item.slug ?? null, categoryId: null, problem: null, stock: null };
         const found = live.get(item.variantId);
         if (!found) return { ...line, problem: catalog ? "No longer available. Please remove it." : null };
         return {
@@ -76,6 +78,7 @@ async function guestLines(): Promise<CartLine[]> {
             price: found.variant.priceOverride ?? found.product.basePrice,
             categoryId: found.product.categoryId,
             problem: stockProblem(found.variant.stockQuantity, item.quantity),
+            stock: found.variant.stockQuantity,
         };
     });
 }
@@ -99,6 +102,7 @@ async function fetchLines(): Promise<CartLine[]> {
             problem: !item.variant.product.isActive
                 ? "No longer available. Please remove it."
                 : stockProblem(item.variant.stockQuantity, item.quantity),
+            stock: item.variant.stockQuantity,
         }));
     }
 
@@ -198,7 +202,7 @@ function Cart() {
     const blocked = lines.some((line) => line.problem);
 
     return (
-        <main>
+        <>
             <Container className="pt-12 sm:pt-16">
                 <PageHeader title="Your cart" />
 
@@ -237,7 +241,7 @@ function Cart() {
                                                     onClick={() => changeQuantity(line, line.quantity - 1)}
                                                     className="size-10 text-lg transition-colors hover:bg-sand disabled:text-muted/50 disabled:hover:bg-transparent">−</button>
                                                 <span className="w-8 text-center text-sm" aria-live="polite">{line.quantity}</span>
-                                                <button type="button" aria-label="One more" disabled={busy || line.quantity >= MAX_PER_ITEM}
+                                                <button type="button" aria-label="One more" disabled={busy || line.quantity >= Math.min(MAX_PER_ITEM, line.stock ?? MAX_PER_ITEM)}
                                                     onClick={() => changeQuantity(line, line.quantity + 1)}
                                                     className="size-10 text-lg transition-colors hover:bg-sand disabled:text-muted/50">+</button>
                                             </div>
@@ -310,7 +314,7 @@ function Cart() {
                     </aside>
                 </div>
             </Container>
-        </main>
+        </>
     );
 }
 

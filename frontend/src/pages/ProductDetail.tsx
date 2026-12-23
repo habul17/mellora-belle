@@ -1,12 +1,13 @@
 import { useState, useEffect, useRef } from "react"
-import type { ReactNode, RefObject } from "react"
+import type { ReactNode } from "react"
 import { Link, useParams } from "react-router-dom"
-import { addToGuestCart } from "../lib/guestCart"
+import { addToGuestCart, getGuestCart, MAX_PER_ITEM } from "../lib/guestCart"
 import { getToken, authFetch, DOWN_MESSAGE, ServerDownError } from "../lib/api"
 import { announceCartChange } from "../lib/cartCount"
 import { bySize, isSoldOut } from "../lib/products"
 import type { Product } from "../lib/products"
-import { loadProduct, useProducts } from "../lib/useProducts"
+import { useInView } from "../lib/useInView"
+import { loadProduct, seenProduct, useProducts } from "../lib/useProducts"
 import { possibleOffers } from "../lib/offers"
 import { ProductGrid } from "../components/ProductCard"
 import { formatPrice, percentOff } from "../lib/format"
@@ -26,7 +27,7 @@ function ProductDetail() {
     const { slug } = useParams();
 
     // undefined while loading, null when there's no such product.
-    const [product, setProduct] = useState<Product | null | undefined>(undefined);
+    const [product, setProduct] = useState<Product | null | undefined>(() => seenProduct(slug));
     const [error, setError] = useState<string | null>(null);
     const [loadedSlug, setLoadedSlug] = useState(slug);
     const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
@@ -40,7 +41,7 @@ function ProductDetail() {
     // Moving to another product starts over: nothing selected, no old message.
     if (loadedSlug !== slug) {
         setLoadedSlug(slug);
-        setProduct(undefined);
+        setProduct(seenProduct(slug));
         setError(null);
         setSelectedVariantId(null);
         setMessage(null);
@@ -58,7 +59,8 @@ function ProductDetail() {
                 if (found) trackViewItem({ id: found.id, name: found.name, price: found.basePrice, quantity: 1 });
             })
             .catch((err) => {
-                if (live) setError(err instanceof ServerDownError ? DOWN_MESSAGE : "We couldn't load this piece. Check your connection and try again.");
+                // One seen a moment ago stays up.
+                if (live && !seenProduct(slug)) setError(err instanceof ServerDownError ? DOWN_MESSAGE : "We couldn't load this piece. Check your connection and try again.");
             });
         return () => { live = false; };
     }, [slug]);
@@ -105,6 +107,15 @@ function ProductDetail() {
                 }
                 announceCartChange();
             } else {
+                const inCart = getGuestCart().find((item) => item.variantId === selected.id)?.quantity ?? 0;
+                if (inCart >= Math.min(selected.stockQuantity, MAX_PER_ITEM)) {
+                    setMessage({
+                        tone: "error", text: inCart >= MAX_PER_ITEM
+                            ? `You can order up to ${MAX_PER_ITEM} of each item.`
+                            : `We only have ${selected.stockQuantity} in this size, and ${selected.stockQuantity === 1 ? "it's" : "they're"} already in your cart.`
+                    });
+                    return;
+                }
                 addToGuestCart({
                     variantId: selected.id,
                     quantity: 1,
@@ -130,7 +141,7 @@ function ProductDetail() {
     const topOffer = possibleOffers(offers, products ?? []).sort((a, b) => a.minItems - b.minItems)[0];
 
     return (
-        <main>
+        <>
             <ProductStructuredData product={product} />
             <Container className="pt-6 sm:pt-10">
                 <nav className="mb-6 text-xs tracking-[0.14em] text-muted uppercase" aria-label="Breadcrumb">
@@ -276,24 +287,8 @@ function ProductDetail() {
                         : <Button className="flex-1" onClick={handleAddToCart} disabled={adding}>{adding ? "Adding…" : "Add to cart"}</Button>}
                 </div>
             )}
-        </main>
+        </>
     );
-}
-
-// Whether an element is on the screen. Says yes until it's known, so nothing
-// flashes up first. again: what the element's page depends on.
-function useInView(ref: RefObject<HTMLElement | null>, again: unknown) {
-    const [inView, setInView] = useState(true);
-
-    useEffect(() => {
-        const el = ref.current;
-        if (!el) return;
-        const observer = new IntersectionObserver(([entry]) => setInView(entry!.isIntersecting));
-        observer.observe(el);
-        return () => observer.disconnect();
-    }, [ref, again]);
-
-    return inView;
 }
 
 // Other pieces to look at, different categories first (a combo needs a mix).
@@ -417,7 +412,7 @@ function Gallery({ images, name }: { images: string[]; name: string }) {
             )}
 
             <div className="relative">
-                <div ref={track} onScroll={handleScroll}
+                <div ref={track} onScroll={handleScroll} tabIndex={0} role="group" aria-label={`Photos of ${name}`}
                     className="flex snap-x snap-mandatory overflow-x-auto bg-sand [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                     {images.map((src, i) => (
                         <img key={src} src={sized(src, 900)} srcSet={srcSet(src, [500, 700, 900, 1200, 1600])}

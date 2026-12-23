@@ -1,5 +1,5 @@
 import { prisma } from "./prisma.js"
-import { sendEmail } from "./email.js"
+import { emailButton, sendEmail } from "./email.js"
 import { store } from "./store.js"
 import { siteUrl } from "./site.js"
 import { CANCEL_WINDOW_MS } from "./orderStatus.js"
@@ -61,7 +61,7 @@ function itemsTable(order: EmailOrder) {
         </tr>`).join("");
 
     return `
-        <table style="border-collapse:collapse">
+        <table style="border-collapse:collapse;width:100%">
             ${rows}
             <tr>
                 <td style="padding:8px 12px 4px 0">Subtotal</td>
@@ -113,14 +113,14 @@ export function orderConfirmedEmail(order: EmailOrder) {
             <h3>Order #${order.number}</h3>
             ${itemsTable(order)}
             <p><strong>Delivering to</strong><br>${address(order)}</p>
-            <p><a href="${orderLink(order)}">View your order</a></p>
+            ${emailButton(orderLink(order), "View your order")}
             ${footer()}`
     };
 }
 
 export function orderShippedEmail(order: EmailOrder) {
     const tracking = order.trackingUrl
-        ? `<p><a href="${escapeHtml(order.trackingUrl)}">Track your parcel</a></p>`
+        ? emailButton(escapeHtml(order.trackingUrl), "Track your parcel")
         : "";
 
     return {
@@ -134,7 +134,7 @@ export function orderShippedEmail(order: EmailOrder) {
                 Tracking number: ${escapeHtml(order.trackingNumber ?? "")}
             </p>
             ${tracking}
-            <p><a href="${orderLink(order)}">View your order</a></p>
+            <p><a href="${orderLink(order)}" style="color:#5a2848">View your order</a></p>
             ${footer()}`
     };
 }
@@ -149,7 +149,7 @@ export function orderDeliveredEmail(order: EmailOrder) {
             <p>If anything arrived damaged, defective or wrong, tell us within ${store.returnWindowDays} days
             of delivery from your order page, and we'll replace it or refund you.
             Not received it? Reply to this email and we'll chase the courier.</p>
-            <p><a href="${orderLink(order)}">View your order</a></p>
+            ${emailButton(orderLink(order), "View your order")}
             ${footer()}`
     };
 }
@@ -171,7 +171,7 @@ function newOrderForShopEmail(order: EmailOrder) {
                 Email: ${escapeHtml(order.user.email)}
             </p>
             <p>The customer can cancel until ${cancelUntil}. Pack it after that, within ${store.dispatchDays}.</p>
-            <p><a href="${siteUrl()}/admin/orders">Open the orders page</a></p>`
+            ${emailButton(`${siteUrl()}/admin/orders`, "Open the orders page")}`
     };
 }
 
@@ -182,7 +182,7 @@ function requestForShopEmail(order: EmailOrder, what: "cancel" | "return") {
     return {
         subject: `${heading}: order #${order.number}`,
         html: `
-            <p><strong>${heading}</strong> for order #${order.number} (₹${order.totalAmount}).</p>
+            <p><strong>${heading}</strong> for order #${order.number} (${rupees(order.totalAmount)}).</p>
             <p>Reason: ${escapeHtml(order.requestReason ?? "none given")}</p>
             <p>${itemsList(order)}</p>
             <p>
@@ -190,7 +190,8 @@ function requestForShopEmail(order: EmailOrder, what: "cancel" | "return") {
                 Email: ${escapeHtml(order.user.email)}<br>
                 Phone: ${escapeHtml(order.phone)}
             </p>
-            <p><a href="${siteUrl()}/admin/orders">Open the orders page</a> to approve or decline it.</p>`
+            <p>Approve or decline it on the orders page.</p>
+            ${emailButton(`${siteUrl()}/admin/orders`, "Open the orders page")}`
     };
 }
 
@@ -203,7 +204,7 @@ export function orderCancelledEmail(order: EmailOrder) {
             ${rupees(order.totalAmount)} to your original payment method within ${store.refundDays},
             and email you once it's on its way.</p>
             <p>${itemsList(order)}</p>
-            <p><a href="${orderLink(order)}">View your order</a></p>
+            ${emailButton(orderLink(order), "View your order")}
             ${footer()}`
     };
 }
@@ -218,7 +219,7 @@ function requestDeclinedEmail(order: EmailOrder, what: "cancel" | "return") {
             <p>You asked to ${asked} order #${order.number}. We're sorry, but we can't do that
             this time:</p>
             <p style="border-left:3px solid #ccc;padding-left:12px">${escapeHtml(order.requestDeclineNote ?? "")}</p>
-            <p><a href="${orderLink(order)}">View your order</a></p>
+            ${emailButton(orderLink(order), "View your order")}
             ${footer()}`
     };
 }
@@ -236,7 +237,7 @@ export function refundIssuedEmail(order: EmailOrder) {
             #${order.number} to your original payment method. Banks usually take
             ${store.refundDays} to show it in your account.</p>
             ${reference}
-            <p><a href="${orderLink(order)}">View your order</a></p>
+            ${emailButton(orderLink(order), "View your order")}
             ${footer()}`
     };
 }

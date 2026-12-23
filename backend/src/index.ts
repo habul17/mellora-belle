@@ -7,7 +7,7 @@ import { prisma } from "./lib/prisma.js"
 import { Prisma } from "./generated/prisma/client.js"
 import { requireAuth } from "./middleware/requireAuth.js"
 import { requireAdmin } from "./middleware/requireAdmin.js"
-import { sendEmail } from "./lib/email.js"
+import { emailButton, sendEmail } from "./lib/email.js"
 import { releaseExpiredReservations, cancelAndReleaseStock } from "./lib/releaseExpiredReservations.js"
 import { isServiceablePincode, itemCount, shippingCost } from "./lib/shipping.js"
 import { getRazorpay, toPaise } from "./lib/razorpay.js"
@@ -30,7 +30,8 @@ import { ordersCsv } from "./lib/orderExport.js"
 import helmet from "helmet"
 import { checkEnv } from "./lib/env.js"
 import { readBody, twoFactorConfirmBody, loginBody, loginCodeBody, verifyLoginCodeBody, forgotPasswordBody, resetPasswordBody, addToCartBody, updateCartItemBody, stockBody, productBody, newProductBody, offerBody, addSizeBody, categoryBody, reelBody, checkoutBody, cancelRequestBody, returnRequestBody, declineBody, refundBody, orderStatusBody, razorpayWebhookBody, courierWebhookBody, MAX_PER_ITEM } from "./lib/validate.js"
-import { loginLimits, loginCodeLimits, verifyLoginCodeLimit, forgotPasswordLimits, resetPasswordLimit, refreshLimit, checkoutLimit, orderRequestLimit } from "./lib/rateLimits.js"
+import { loginLimits, loginCodeLimits, verifyLoginCodeLimit, forgotPasswordLimits, resetPasswordLimit, refreshLimit, checkoutLimit, paymentLimit, orderRequestLimit } from "./lib/rateLimits.js"
+import { canUploadPhotos, photoUpload } from "./lib/photoUpload.js"
 import { sitemapXml } from "./lib/seo.js"
 import { audit } from "./lib/audit.js"
 import { checkShiprocketLogin, shiprocketEnabled } from "./lib/shiprocket.js"
@@ -240,7 +241,9 @@ app.post("/forgot-password", ...forgotPasswordLimits, async (req, res) => {
             await sendEmail(
                 user.email,
                 "Reset your Mellora Belle password",
-                `<p>Click the link below to reset your password. This link expires in 15 minutes.</p><a href="${resetLink}">${resetLink}</a>`
+                `<p>Tap the button to choose a new password. It works for 15 minutes.</p>
+                ${emailButton(resetLink, "Reset password")}
+                <p>If you didn't ask for this, you can ignore this email.</p>`
             );
         } catch (err) {
             // Logged, but answered exactly like success. An error only for
@@ -456,7 +459,14 @@ app.get("/products/:slug", async (req, res) => {
 // The Stock and Products pages list every product, including ones switched off.
 app.get("/admin/products", requireAuth, requireAdmin, async (req, res) => {
     const [products, categories] = await listAdminProducts();
-    res.json({ products, categories });
+    res.json({ products, categories, canUpload: canUploadPhotos() });
+})
+
+// Permission for the admin's browser to send one photo to Cloudinary.
+app.post("/admin/photo-upload", requireAuth, requireAdmin, (req, res) => {
+    const upload = photoUpload();
+    if (!upload) return res.status(404).json({ error: "Photo upload isn't set up yet. Paste a link instead." });
+    res.set("Cache-Control", "no-store").json(upload);
 })
 
 // The Products page's saves: known problems go back as a message to show.
@@ -942,7 +952,7 @@ app.post("/checkout", requireAuth, checkoutLimit, async (req, res) => {
     }
 });
 
-app.post("/orders/:id/payment", requireAuth, checkoutLimit, async (req, res) => {
+app.post("/orders/:id/payment", requireAuth, paymentLimit, async (req, res) => {
     const userId = (req as any).user.userId;
     const id = req.params.id;
 
@@ -959,11 +969,11 @@ app.post("/orders/:id/payment", requireAuth, checkoutLimit, async (req, res) => 
         }
 
         if (order.status !== "PENDING") {
-            return res.status(400).json({ error: "This order is no longer awaiting payment" });
+            return res.status(400).json({ error: "This order is no longer awaiting payment", startAgain: true });
         }
 
         if (order.reservedUntil < new Date()) {
-            return res.status(400).json({ error: "Your reservation expired. Please checkout again" });
+            return res.status(400).json({ error: "Your reservation expired. Please checkout again", startAgain: true });
         }
 
         // Worked out here rather than in the browser, because a customer's
@@ -1021,7 +1031,7 @@ app.post("/orders/:id/payment", requireAuth, checkoutLimit, async (req, res) => 
 // Called by the browser right after Razorpay's window reports success. The
 // browser's word is never taken for it: if the webhook has not confirmed the
 // payment yet, the backend asks Razorpay itself.
-app.post("/orders/:id/confirm-payment", requireAuth, checkoutLimit, async (req, res) => {
+app.post("/orders/:id/confirm-payment", requireAuth, paymentLimit, async (req, res) => {
     const userId = (req as any).user.userId;
     const id = req.params.id;
 
@@ -1099,8 +1109,10 @@ app.get("/orders/:id", requireAuth, async (req, res) => {
 
 const ADMIN_ORDER_LIMIT = 200;
 
-// Every paid order, newest first, including cancelled-but-paid ones that need
-// a refund. The admin page filters this list itself.
+// Paid orders, newest first, including cancelled-but-paid ones that need a
+// refund. The admin page filters this list itself. Past the newest 200, it
+// also gets every order still waiting for something and the last month's (for
+// its sales figures), so a busy month can't push an open order off the page.
 app.get("/admin/orders", requireAuth, requireAdmin, async (req, res) => {
     try {
         const orders = await prisma.order.findMany({
@@ -1109,6 +1121,22 @@ app.get("/admin/orders", requireAuth, requireAdmin, async (req, res) => {
             orderBy: { createdAt: "desc" },
             take: ADMIN_ORDER_LIMIT
         });
+
+        if (orders.length === ADMIN_ORDER_LIMIT) {
+            orders.push(...await prisma.order.findMany({
+                where: {
+                    payment: { status: "PAID" },
+                    id: { notIn: orders.map((order) => order.id) },
+                    OR: [
+                        { status: { in: ["PAID", "PACKED", "SHIPPED", "CANCELLATION_REQUESTED", "RETURN_REQUESTED"] } },
+                        { status: { in: ["CANCELLED", "RETURNED"] }, refundedAt: null, replacementSentAt: null },
+                        { createdAt: { gte: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000) } }
+                    ]
+                },
+                include: adminOrderViewInclude,
+                orderBy: { createdAt: "desc" }
+            }));
+        }
 
         // Whether packing an order books it with Shiprocket.
         res.json({ orders: orders.map(toAdminOrderView), shiprocket: shiprocketEnabled() });

@@ -18,7 +18,15 @@ function withLogo(html: string) {
             <img src="${siteUrl()}/email-logo.png" width="120" height="99" alt="${store.name}"
                 style="display:inline-block;border:0;color:#d6a65c;font-family:Georgia,serif;font-size:20px">
         </div>
-        ${html}`;
+        <div style="max-width:560px;margin:0 auto;padding:28px 20px 36px;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6;color:#1d1a1b">
+            ${html}
+        </div>`;
+}
+
+// The one thing to do in an email, big enough to tap. href must already be
+// safe to put in HTML.
+export function emailButton(href: string, label: string) {
+    return `<p style="margin:24px 0"><a href="${href}" style="display:inline-block;background:#1d1a1b;color:#faf7f2;padding:13px 26px;text-decoration:none">${label}</a></p>`;
 }
 
 export async function sendEmail(to: string, subject: string, html: string, idempotencyKey?: string) {

@@ -12,7 +12,8 @@ import { business, shipping } from "../lib/business"
 import { eyebrowClass } from "../lib/styles"
 
 // Hardcoded on purpose (Phase 9): the hero shows before the server answers,
-// which matters when the free server is waking up. Each photo opens its product.
+// which matters when the free server is waking up. Each photo opens its
+// product, or the shop once that product is gone.
 const PHOTO = "https://res.cloudinary.com/ozdnlp8w/image/upload";
 const HERO = [
     { src: `${PHOTO}/v1787977479/IMG_6654.jpg`, name: "Midnight Bloom", slug: "midnight-bloom-designer-kurthi" },
@@ -33,7 +34,7 @@ function Home() {
     const { products, offers, error } = useProducts();
 
     return (
-        <main>
+        <>
             <section className="pt-12 sm:pt-16">
                 <Container className="text-center">
                     <p className={eyebrowClass}>The first collection</p>
@@ -50,7 +51,7 @@ function Home() {
                 {/* Phones swipe through the three; wider screens see them side by side. */}
                 <div className="mx-auto mt-12 flex max-w-[1400px] snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mt-16 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-6 lg:px-8">
                     {HERO.map((photo, i) => (
-                        <Link key={photo.slug} to={`/products/${photo.slug}`}
+                        <Link key={photo.slug} to={products && !products.some((p) => p.slug === photo.slug) ? "/shop" : `/products/${photo.slug}`}
                             className="group relative w-[78%] shrink-0 snap-center overflow-hidden bg-sand sm:w-auto">
                             <img src={sized(photo.src, 800)} srcSet={srcSet(photo.src, [400, 600, 800, 1200])}
                                 sizes="(min-width: 640px) 33vw, 78vw" alt={`${photo.name}, worn outdoors`}
@@ -123,7 +124,7 @@ function Home() {
                     </div>
                 </Container>
             </section>
-        </main>
+        </>
     );
 }
 

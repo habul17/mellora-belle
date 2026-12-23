@@ -1,4 +1,5 @@
-import { useEffect, useState, useSyncExternalStore } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
+import type { ReactNode } from "react"
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom"
 import { getToken, isAdmin, logOut, authFetchQuiet } from "../lib/api"
 import { getGuestCart } from "../lib/guestCart"
@@ -49,25 +50,13 @@ function Header() {
     const onAdminPage = location.pathname.startsWith("/admin");
     const count = useCartCount(loggedIn);
     const [menuOpen, setMenuOpen] = useState(false);
-    const [menuPath, setMenuPath] = useState(location.pathname);
+    const [menuKey, setMenuKey] = useState(location.key);
 
     // Close the mobile menu once a link in it has been followed.
-    if (menuPath !== location.pathname) {
-        setMenuPath(location.pathname);
+    if (menuKey !== location.key) {
+        setMenuKey(location.key);
         setMenuOpen(false);
     }
-
-    useEffect(() => {
-        if (!menuOpen) return;
-        const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); };
-        document.addEventListener("keydown", onKey);
-        // The page behind the menu stays still.
-        document.body.style.overflow = "hidden";
-        return () => {
-            document.removeEventListener("keydown", onKey);
-            document.body.style.overflow = "";
-        };
-    }, [menuOpen]);
 
     async function handleLogOut() {
         setMenuOpen(false);
@@ -78,9 +67,9 @@ function Header() {
     return (
         <>
             {!onAdminPage && (
-                <p className="bg-ink px-4 py-2 text-center text-[11px] tracking-[0.18em] text-ivory uppercase">
+                <aside aria-label="Offer" className="bg-ink px-4 py-2 text-center text-[11px] tracking-[0.18em] text-ivory uppercase">
                     Free shipping across India on {shipping.freeFromItems}+ items
-                </p>
+                </aside>
             )}
 
             <header className="sticky top-0 z-40 border-b border-stone bg-ivory/95 backdrop-blur">
@@ -90,7 +79,7 @@ function Header() {
                             aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
                             <MenuIcon />
                         </button>
-                        <nav className="hidden items-center gap-8 lg:flex">
+                        <nav aria-label="Shop" className="hidden items-center gap-8 lg:flex">
                             <NavLink to="/shop" className={navLinkClass}>Shop</NavLink>
                             <NavLink to="/contact" className={navLinkClass}>Contact</NavLink>
                         </nav>
@@ -99,7 +88,7 @@ function Header() {
                     <Link to="/"><Logo /></Link>
 
                     <div className="flex items-center justify-end gap-4 sm:gap-6">
-                        <nav className="hidden items-center gap-6 lg:flex">
+                        <nav aria-label="Account" className="hidden items-center gap-6 lg:flex">
                             {loggedIn ? (
                                 <>
                                     {admin && <NavLink to="/admin/orders" className={navLinkClass}>Admin</NavLink>}
@@ -129,8 +118,7 @@ function Header() {
             </header>
 
             {menuOpen && (
-                <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-                    <div className="absolute inset-0 bg-ink/40" onClick={() => setMenuOpen(false)} />
+                <MenuDialog onClose={() => setMenuOpen(false)}>
                     <nav className="absolute inset-y-0 left-0 flex w-[82%] max-w-xs flex-col bg-ivory px-6 py-5 shadow-xl">
                         <div className="mb-8 flex items-center justify-between">
                             <Logo size="menu" />
@@ -152,9 +140,42 @@ function Header() {
                                 : <Link to="/login" className="uppercase tracking-[0.16em]">Log in</Link>}
                         </div>
                     </nav>
-                </div>
+                </MenuDialog>
             )}
         </>
+    );
+}
+
+// The phone menu over the page. The browser keeps the keyboard inside an open
+// dialog, closes it with Esc and hands the focus back afterwards.
+function MenuDialog({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+    const dialog = useRef<HTMLDialogElement>(null);
+
+    useLayoutEffect(() => {
+        const d = dialog.current!;
+        d.showModal();
+        // The page behind the menu stays still.
+        document.body.style.overflow = "hidden";
+        return () => {
+            d.close();
+            document.body.style.overflow = "";
+        };
+    }, []);
+
+    // A tablet turned sideways shows the full header instead.
+    useEffect(() => {
+        const wide = window.matchMedia("(min-width: 1024px)");
+        wide.addEventListener("change", onClose);
+        return () => wide.removeEventListener("change", onClose);
+    });
+
+    return (
+        // A tap on the dark area lands on the dialog itself and closes it.
+        <dialog ref={dialog} aria-label="Menu" onCancel={(e) => { e.preventDefault(); onClose(); }}
+            onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+            className="m-0 h-dvh max-h-none w-full max-w-none bg-transparent p-0 text-ink backdrop:bg-ink/40">
+            {children}
+        </dialog>
     );
 }
 

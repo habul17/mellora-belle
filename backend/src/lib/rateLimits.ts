@@ -62,4 +62,7 @@ export const refreshLimit = limiter(15, 120, WAIT(15), { keyGenerator: ip });
 
 // Per logged-in customer (these run after requireAuth).
 export const checkoutLimit = limiter(10, 30, WAIT(10), { keyGenerator: userId });
+// Counted apart from checkout, and looser: the page asks several times whether
+// a payment has arrived, and nobody who just paid should be told to wait.
+export const paymentLimit = limiter(10, 90, WAIT(10), { keyGenerator: userId });
 export const orderRequestLimit = limiter(10, 20, WAIT(10), { keyGenerator: userId });

@@ -1,9 +1,10 @@
 import { shipping } from "./business"
 
 // The state a pincode is in, by its first digits (India Post's circles). Left
-// out where one group covers two states; the customer then picks it.
+// out where one group covers two states (160 is Chandigarh and Mohali); the
+// customer then picks it.
 const STATES: [from: number, to: number, state: string][] = [
-    [110, 110, "Delhi"], [121, 136, "Haryana"], [140, 159, "Punjab"], [160, 160, "Chandigarh"],
+    [110, 110, "Delhi"], [121, 136, "Haryana"], [140, 159, "Punjab"],
     [171, 177, "Himachal Pradesh"], [180, 193, "Jammu and Kashmir"], [194, 194, "Ladakh"],
     [201, 243, "Uttar Pradesh"], [248, 249, "Uttarakhand"], [250, 261, "Uttar Pradesh"], [263, 263, "Uttarakhand"],
     [264, 285, "Uttar Pradesh"], [301, 345, "Rajasthan"], [360, 361, "Gujarat"], [363, 395, "Gujarat"],

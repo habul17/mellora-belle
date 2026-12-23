@@ -5,10 +5,12 @@ import AdminPage from "../components/AdminPage"
 import { authFetch, failureMessage, getToken } from "../lib/api"
 import { formatPrice } from "../lib/format"
 import { sized } from "../lib/images"
+import { uploadPhoto } from "../lib/uploadPhoto"
 import { bySize } from "../lib/products"
 import type { Variant } from "../lib/products"
 import { DetailsTable, SizeChartTable } from "../components/ProductInfo"
 
+const MAX_PHOTOS = 12;
 const SIZES = ["S", "M", "L", "XL", "XXL"];
 
 type Category = { id: string; name: string };
@@ -87,20 +89,27 @@ function bodyOf(draft: Draft) {
         compareAtPrice: toNumber(draft.compareAtPrice),
         weight: toNumber(draft.weight),
         color: draft.color,
-        images: draft.images.split("\n").map((line) => line.trim()).filter(Boolean),
+        images: photosIn(draft.images),
         isActive: draft.isActive,
         categoryId: draft.categoryId,
     };
 }
 
-function ProductForm({ draft, setDraft, categories, addCategory, isNew }: {
+const photosIn = (images: string) => images.split("\n").map((line) => line.trim()).filter(Boolean);
+
+function ProductForm({ draft, setDraft, categories, addCategory, isNew, canUpload, uploading, setUploading }: {
     draft: Draft;
     setDraft: (update: (prev: Draft) => Draft) => void;
     categories: Category[];
     // The new category, or the reason it wasn't added.
     addCategory: (name: string) => Promise<Category | string>;
     isNew: boolean;
+    canUpload: boolean;
+    // Photos on their way ("2 of 5"), or null. Saving waits for them.
+    uploading: string | null;
+    setUploading: (progress: string | null) => void;
 }) {
+    const [uploadNote, setUploadNote] = useState("");
     // null while the "Add category" box is closed.
     const [newCategory, setNewCategory] = useState<string | null>(null);
     const [categoryNote, setCategoryNote] = useState("");
@@ -109,8 +118,32 @@ function ProductForm({ draft, setDraft, categories, addCategory, isNew }: {
         const value = e.target.value;
         setDraft((prev) => ({ ...prev, [key]: value }));
     };
-    const photos = draft.images.split("\n").map((line) => line.trim()).filter(Boolean);
+    const photos = photosIn(draft.images);
     const setPhotos = (urls: string[]) => setDraft((prev) => ({ ...prev, images: urls.join("\n") }));
+
+    // One at a time, so they stay in the order they were picked. Each is added
+    // as soon as it's there: if one fails, the others aren't lost.
+    async function addPhotos(e: ChangeEvent<HTMLInputElement>) {
+        const picked = [...(e.target.files ?? [])];
+        // Lets the same photo be picked again after a failure.
+        e.target.value = "";
+        const files = picked.slice(0, Math.max(0, MAX_PHOTOS - photos.length));
+        const problems = files.length < picked.length ? [`A product can have ${MAX_PHOTOS} photos, so ${picked.length - files.length} left out.`] : [];
+        setUploadNote("");
+
+        for (const [i, file] of files.entries()) {
+            setUploading(`${i + 1} of ${files.length}`);
+            try {
+                const url = await uploadPhoto(file);
+                setDraft((prev) => ({ ...prev, images: [...photosIn(prev.images), url].join("\n") }));
+            } catch (err) {
+                problems.push(`${file.name}: ${failureMessage(err, err instanceof Error ? err.message : undefined)}`);
+            }
+        }
+
+        setUploading(null);
+        setUploadNote(problems.join(" "));
+    }
 
     async function saveCategory() {
         if (newCategory === null || !newCategory.trim()) return;
@@ -191,8 +224,17 @@ function ProductForm({ draft, setDraft, categories, addCategory, isNew }: {
                 <label className="mb-2 block">Packed weight (grams, sent to the courier when booking)<br /><input type="number" inputMode="numeric" min={1} value={draft.weight} onChange={set("weight")} style={{ width: "7em" }} /></label>
                 <label className="mb-2 block">Colour<br /><input value={draft.color} onChange={set("color")} maxLength={50} /></label>
             </p>
+            {canUpload && (
+                <p>
+                    <label>Add photos from this device (the first is the main photo)<br />
+                        <input type="file" accept="image/*" multiple onChange={addPhotos} disabled={uploading !== null} />
+                    </label>
+                    {uploading && <span role="status">Uploading {uploading}…</span>}
+                    {uploadNote && <strong role="alert"> {uploadNote}</strong>}
+                </p>
+            )}
             <p>
-                <label>Photos: one Cloudinary image link per line, main photo first<br />
+                <label>{canUpload ? "Or paste links: one Cloudinary image link per line" : "Photos: one Cloudinary image link per line, main photo first"}<br />
                     <textarea value={draft.images} onChange={set("images")} rows={5} cols={90} spellCheck={false} />
                 </label>
             </p>
@@ -249,7 +291,10 @@ function AdminProducts() {
     const [opened, setOpened] = useState<Draft | null>(null);
     const unsaved = draft !== null && JSON.stringify(draft) !== JSON.stringify(opened);
     const [message, setMessage] = useState<{ id: string; text: string } | null>(null);
-    const [busy, setBusy] = useState(false);
+    const [saving, setBusy] = useState(false);
+    const [canUpload, setCanUpload] = useState(false);
+    const [uploading, setUploading] = useState<string | null>(null);
+    const busy = saving || uploading !== null;
     const [newSize, setNewSize] = useState({ size: "", stock: "" });
 
     useEffect(() => {
@@ -260,6 +305,7 @@ function AdminProducts() {
                 if (data.products) {
                     setProducts(data.products);
                     setCategories(data.categories ?? []);
+                    setCanUpload(data.canUpload === true);
                 } else setError(data.error ?? "Could not load products");
             })
             .catch((err) => setError(failureMessage(err)));
@@ -379,7 +425,8 @@ function AdminProducts() {
                         </p>
                         {editingId === product.id && draft ? (
                             <>
-                                <ProductForm draft={draft} setDraft={(update) => setDraft((prev) => prev && update(prev))} categories={categories} addCategory={addCategory} isNew={false} />
+                                <ProductForm draft={draft} setDraft={(update) => setDraft((prev) => prev && update(prev))} categories={categories} addCategory={addCategory} isNew={false}
+                                    canUpload={canUpload} uploading={uploading} setUploading={setUploading} />
                                 <p>
                                     <button className="main" onClick={() => saveEdit(product)} disabled={busy}>Save changes</button>
                                     <button onClick={cancel} disabled={busy}>Cancel</button>
@@ -400,7 +447,7 @@ function AdminProducts() {
                             </>
                         ) : (
                             <p>
-                                <button onClick={() => open(product.id, draftOf(product))}>Edit</button>
+                                <button onClick={() => open(product.id, draftOf(product))} disabled={busy}>Edit</button>
                                 {note(product.id)}
                             </p>
                         )}
@@ -412,7 +459,8 @@ function AdminProducts() {
                 <h2>Add a product</h2>
                 {editingId === "new" && draft ? (
                     <>
-                        <ProductForm draft={draft} setDraft={(update) => setDraft((prev) => prev && update(prev))} categories={categories} addCategory={addCategory} isNew />
+                        <ProductForm draft={draft} setDraft={(update) => setDraft((prev) => prev && update(prev))} categories={categories} addCategory={addCategory} isNew
+                            canUpload={canUpload} uploading={uploading} setUploading={setUploading} />
                         <p>
                             <button className="main" onClick={saveNew} disabled={busy}>Add product</button>
                             <button onClick={cancel} disabled={busy}>Cancel</button>
@@ -421,8 +469,8 @@ function AdminProducts() {
                     </>
                 ) : (
                     <p>
-                        Upload the photos to Cloudinary first, then copy each photo's link.{" "}
-                        <button onClick={() => open("new", emptyDraft(categories[0]?.id ?? ""))} disabled={categories.length === 0}>New product</button>
+                        {!canUpload && "Upload the photos to Cloudinary first, then copy each photo's link. "}
+                        <button onClick={() => open("new", emptyDraft(categories[0]?.id ?? ""))} disabled={busy || categories.length === 0}>New product</button>
                     </p>
                 )}
             </section>

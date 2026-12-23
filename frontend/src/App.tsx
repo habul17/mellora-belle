@@ -21,6 +21,7 @@ import Header from "./components/Header"
 import Footer from "./components/Footer"
 import ScrollToTop from "./components/ScrollToTop"
 import PageViewTracker from "./components/PageViewTracker"
+import { ErrorBoundary } from "./components/ErrorBoundary"
 import { PageLoading } from "./components/ui"
 
 // Only the owner opens these, so shoppers' phones don't download them.
@@ -33,13 +34,18 @@ const AdminSecurity = lazy(() => import("./pages/AdminSecurity"))
 const AdminOffers = lazy(() => import("./pages/AdminOffers"))
 
 function App() {
-  const onAdminPage = useLocation().pathname.startsWith("/admin")
+  const { pathname } = useLocation()
+  const onAdminPage = pathname.startsWith("/admin")
 
   return (
     <div className="flex min-h-svh flex-col">
+      <a href="#content" className="sr-only z-50 bg-ink px-4 py-3 text-ivory focus:not-sr-only focus:fixed focus:top-2 focus:left-2">Skip to the page</a>
       <ScrollToTop />
       <Header />
-      <div className="flex-1">
+      {/* Every page's content. A page that crashes keeps the header and
+          footer, and following any link starts afresh (the key). */}
+      <main id="content" tabIndex={-1} className="flex-1 outline-none">
+        <ErrorBoundary key={pathname}>
         <Suspense fallback={<PageLoading />}>
         <Routes>
           <Route path="/" element={<Home />} />
@@ -68,7 +74,8 @@ function App() {
           <Route path="*" element={<NotFound />} />
         </Routes>
         </Suspense>
-      </div>
+        </ErrorBoundary>
+      </main>
       {!onAdminPage && <Footer />}
       <PageViewTracker />
     </div>

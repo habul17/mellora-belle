@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import type { FormEvent } from "react"
 import { Link, Navigate } from "react-router-dom"
 import { getToken, authFetch, failureMessage } from "../lib/api"
@@ -15,6 +15,9 @@ import { returns } from "../lib/business"
 import { bestOffer } from "../lib/offers"
 import { shippingEstimate, stateForPincode } from "../lib/pincode"
 import { cleanPhone, onlyDigits } from "../lib/typed"
+import { paymentOpened } from "../lib/resume"
+import type { PaidOrder } from "../lib/resume"
+import { useInView } from "../lib/useInView"
 import { useProducts } from "../lib/useProducts"
 import { inputClass, linkClass } from "../lib/styles"
 import { Button, ButtonLink, Container, EmptyState, ErrorState, Field, Notice, PageHeader, PageLoading, Spinner } from "../components/ui"
@@ -64,6 +67,43 @@ type RazorpayConstructor = new (options: object) => RazorpayWindow;
 const toTracked = (line: SummaryLine): TrackedItem =>
     ({ id: line.productId, name: line.name, price: line.price, quantity: line.quantity, size: line.size });
 
+const toPaid = ({ id, number, totalAmount, shippingCost }: Order): PaidOrder => ({ id, number, totalAmount, shippingCost });
+
+const HOLD_ENDED = "Your 15-minute hold on these items ran out. Continue to payment to hold them again.";
+
+// What became of the payment window opened earlier in this tab. Null when it
+// wasn't paid (they closed it), or when something new is waiting in the cart.
+async function checkOpenedPayment(): Promise<{ order: PaidOrder; state: "paid" | "refund-needed" } | null> {
+    const opened = paymentOpened.read();
+    if (!opened) return null;
+    // They closed the window themselves, so one look is enough.
+    const tries = opened.closed ? 1 : 3;
+
+    // A UPI payment can land a few seconds after they come back.
+    for (let attempt = 0; attempt < tries; attempt++) {
+        if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 2000));
+        try {
+            const data = await authFetch(`/orders/${opened.order.id}/confirm-payment`, { method: "POST" });
+            // No status: the check itself failed, which says nothing about the payment.
+            if (!data.status || data.status === "PENDING") continue;
+
+            const paid = data.paymentStatus === "PAID";
+            if (paid && data.status !== "CANCELLED") trackPurchase(opened.order, opened.items);
+
+            const { cart } = await authFetch("/cart");
+            if (!cart) continue;
+            if (!paid || cart.items.length > 0) {
+                paymentOpened.clear();
+                return null;
+            }
+            return { order: opened.order, state: data.status === "CANCELLED" ? "refund-needed" : "paid" };
+        } catch {
+            // A dropped connection: just ask again.
+        }
+    }
+    return null;
+}
+
 function Checkout() {
     usePageTitle("Checkout");
     const token = getToken();
@@ -80,9 +120,32 @@ function Checkout() {
     const [confirmation, setConfirmation] = useState<
         "checking" | "paid" | "refund-needed" | "unconfirmed" | null
     >(null);
+    // An order whose payment window was open when the page was reloaded (phones
+    // do this while the customer is in their UPI app).
+    const [resumed, setResumed] = useState<PaidOrder | null>(null);
+    const [resuming, setResuming] = useState(() => paymentOpened.read() !== null);
+    const payButton = useRef<HTMLDivElement>(null);
+    const payInView = useInView(payButton, order);
 
     useEffect(() => {
-        if (!token) return;
+        if (!token || !resuming) return;
+        let live = true;
+
+        checkOpenedPayment().then((found) => {
+            if (!live) return;
+            if (found) {
+                setResumed(found.order);
+                setConfirmation(found.state);
+                announceCartChange();
+            }
+            setResuming(false);
+        });
+
+        return () => { live = false; };
+    }, [token, resuming]);
+
+    useEffect(() => {
+        if (!token || resuming) return;
         let live = true;
 
         authFetch("/cart")
@@ -115,11 +178,13 @@ function Checkout() {
                 setAddress((current) => current === EMPTY_ADDRESS
                     ? { ...last, addressLine2: last.addressLine2 ?? "" }
                     : current);
+                // Filled in with that pincode, so a new pincode changes it too.
+                setFilledState((current) => current || last.state);
             })
             .catch(() => { /* the form just starts empty */ });
 
         return () => { live = false; };
-    }, [token]);
+    }, [token, resuming]);
 
     if (!token) {
         return <Navigate to="/login?from=/checkout" replace />;
@@ -129,16 +194,16 @@ function Checkout() {
         setAddress((current) => ({ ...current, [field]: value }));
     }
 
-    // Fills in the state too, unless they already chose a different one.
+    // Fills in the state too, unless they chose one themselves. Where a pincode
+    // could be in two states it's emptied, so the last one isn't left there.
     function updatePincode(value: string) {
         const pincode = onlyDigits(value, 6);
+        const state = pincode.length === 6 && pincode !== address.pincode ? stateForPincode(pincode) ?? "" : null;
         setAddress((current) => {
             const ours = current.state === "" || current.state === filledState;
-            const state = stateForPincode(pincode);
-            return { ...current, pincode, ...(ours && state && { state }) };
+            return { ...current, pincode, ...(ours && state !== null && { state }) };
         });
-        const state = stateForPincode(pincode);
-        if (state) setFilledState(state);
+        if (state !== null) setFilledState(state);
     }
 
     async function handleSubmit(e: FormEvent) {
@@ -187,10 +252,25 @@ function Checkout() {
         }
 
         if (data.error) {
+            // The hold ran out. Unless it was paid after all, back to the
+            // address, where one tap holds the items again.
+            const paid = data.startAgain ? await checkOpenedPayment() : null;
             setPaying(false);
-            setMessage(data.error);
+            if (paid) {
+                setConfirmation(paid.state);
+                announceCartChange();
+            } else if (data.startAgain) {
+                setOrder(null);
+                setMessage(HOLD_ENDED);
+                window.scrollTo(0, 0);
+            } else {
+                setMessage(data.error);
+            }
             return;
         }
+
+        const opened = { order: toPaid(order), items: (lines ?? []).map(toTracked) };
+        paymentOpened.save(opened);
 
         // Razorpay keeps its window open after a failed attempt so the customer
         // can retry inside it. Remember the failure for when they close it.
@@ -218,6 +298,7 @@ function Checkout() {
             modal: {
                 ondismiss: () => {
                     setPaying(false);
+                    paymentOpened.save({ ...opened, closed: true });
 
                     if (paymentFailed) {
                         setMessage("Your payment didn't go through and no money was taken. You can try again.");
@@ -265,9 +346,12 @@ function Checkout() {
         setConfirmation("unconfirmed");
     }
 
-    if (order && confirmation) {
-        return <Confirmation order={order} state={confirmation} />;
+    const confirming = order ?? resumed;
+    if (confirming && confirmation) {
+        return <Confirmation order={confirming} state={confirmation} />;
     }
+
+    if (resuming) return <PageLoading />;
 
     if (loadError) return <ErrorState message={loadError} />;
     if (!lines) return <PageLoading />;
@@ -284,8 +368,11 @@ function Checkout() {
     const summary = <OrderSummary lines={lines} order={order} pincode={address.pincode} />;
 
     if (order) {
+        // Next to whichever Pay button is on the screen.
+        const payError = message && <Notice tone="error" className="mb-3">{message}</Notice>;
+
         return (
-            <main>
+            <>
                 <Container className="pt-12 sm:pt-16">
                     <Steps current={2} />
                     <PageHeader title="Review and pay" />
@@ -323,27 +410,36 @@ function Checkout() {
 
                         <aside className="h-fit bg-sand p-6 sm:p-8 lg:sticky lg:top-28">
                             {summary}
-                            <Button className="mt-6 w-full" onClick={handlePay} disabled={paying}>
-                                {paying ? <><Spinner className="size-4 border-ivory/40 border-t-ivory" /> Opening payment…</> : `Pay ${formatPrice(order.totalAmount)}`}
-                            </Button>
+                            <div ref={payButton} className="mt-6">
+                                {payInView && payError}
+                                <PayButton amount={order.totalAmount} paying={paying} onClick={handlePay} />
+                            </div>
                             <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-muted">
                                 <LockIcon width={14} height={14} /> Secure payment by Razorpay
                             </p>
-                            {message && <Notice tone="error" className="mt-4">{message}</Notice>}
                         </aside>
                     </div>
                 </Container>
-            </main>
+
+                {/* Phones: paying stays in reach while the real button is off the screen. */}
+                {!payInView && (
+                    <div data-buy-bar className="fixed inset-x-0 bottom-0 z-30 border-t border-stone bg-ivory px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden">
+                        {payError}
+                        <PayButton amount={order.totalAmount} paying={paying} onClick={handlePay} />
+                    </div>
+                )}
+            </>
         );
     }
 
     return (
-        <main>
+        <>
             <Container className="pt-12 sm:pt-16">
                 <Steps current={1} />
                 <PageHeader title="Shipping address" />
 
                 <MergeNotice className="mb-6" />
+                {message === HOLD_ENDED && <Notice className="mb-6">{message}</Notice>}
 
                 <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-16">
                     <form onSubmit={handleSubmit} className="grid gap-5 sm:grid-cols-2">
@@ -384,7 +480,7 @@ function Checkout() {
                         </Field>
 
                         <div className="sm:col-span-2">
-                            {message && <Notice tone="error" className="mb-4">{message}</Notice>}
+                            {message && message !== HOLD_ENDED && <Notice tone="error" className="mb-4">{message}</Notice>}
                             <Button type="submit" disabled={submitting} className="w-full sm:w-auto">
                                 {submitting ? "Working out your total…" : "Continue to payment"}
                             </Button>
@@ -395,7 +491,15 @@ function Checkout() {
                     <aside className="h-fit bg-sand p-6 sm:p-8 lg:sticky lg:top-28">{summary}</aside>
                 </div>
             </Container>
-        </main>
+        </>
+    );
+}
+
+function PayButton({ amount, paying, onClick }: { amount: number; paying: boolean; onClick: () => void }) {
+    return (
+        <Button className="w-full" onClick={onClick} disabled={paying}>
+            {paying ? <><Spinner className="size-4 border-ivory/40 border-t-ivory" /> Opening payment…</> : `Pay ${formatPrice(amount)}`}
+        </Button>
     );
 }
 
@@ -480,7 +584,7 @@ function OrderSummary({ lines, order, pincode }: { lines: SummaryLine[]; order: 
     );
 }
 
-function Confirmation({ order, state }: { order: Order; state: "checking" | "paid" | "refund-needed" | "unconfirmed" }) {
+function Confirmation({ order, state }: { order: PaidOrder; state: "checking" | "paid" | "refund-needed" | "unconfirmed" }) {
     return (
         <Container className="flex flex-col items-center py-20 text-center sm:py-28">
             {state === "checking" ? (

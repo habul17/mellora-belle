@@ -6,6 +6,9 @@ import type { Catalog, Product } from "./products"
 // Moving between the homepage and the shop reuses the list for a minute
 // instead of asking the server again each time.
 const FRESH_FOR_MS = 60_000;
+// The last list that arrived. Shown at once while a newer one loads, so going
+// back to the shop never blinks or loses the visitor's place.
+let latest: Catalog | null = null;
 let cached: { at: number; changes: number; request: Promise<Catalog> } | null = null;
 
 export function loadCatalog() {
@@ -13,10 +16,13 @@ export function loadCatalog() {
         const request = fetchCatalog();
         cached = { at: Date.now(), changes: changesMade(), request };
         // A failed request mustn't be reused: the next page gets a fresh try.
+        request.then((found) => { latest = found; }, () => { /* told below */ });
         request.catch(() => { if (cached?.request === request) cached = null; });
     }
     return cached.request;
 }
+
+export const seenProduct = (slug: string | undefined) => latest?.products.find((product) => product.slug === slug);
 
 // One product, from the list when it's there: no second wait for something the
 // visitor just saw in the shop. Null when there's no such product.
@@ -26,7 +32,7 @@ export async function loadProduct(slug: string): Promise<Product | null> {
 }
 
 export function useProducts() {
-    const [catalog, setCatalog] = useState<Catalog | null>(null);
+    const [catalog, setCatalog] = useState(latest);
     const [error, setError] = useState<string | null>(null);
     const [down, setDown] = useState(false);
 
@@ -35,7 +41,7 @@ export function useProducts() {
         loadCatalog()
             .then((found) => { if (live) setCatalog(found); })
             .catch((err) => {
-                if (!live) return;
+                if (!live || latest) return;
                 if (err instanceof ServerDownError) {
                     setDown(true);
                     setError(DOWN_MESSAGE);

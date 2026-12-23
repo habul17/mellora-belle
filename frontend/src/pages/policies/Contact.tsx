@@ -12,9 +12,10 @@ function Contact() {
                 <h2>Reach us</h2>
                 <p>
                     Email: <a href={`mailto:${business.email}`}>{business.email}</a><br />
-                    Phone: <a href={business.phoneHref}>{business.phone}</a>
+                    Phone: <a href={business.phoneHref}>{business.phone}</a><br />
+                    Instagram: <a href={business.instagram.url} target="_blank" rel="noopener noreferrer">{business.instagram.handle}</a>
                 </p>
-                <p>Please include your order ID if your question is about an order.</p>
+                <p>Please include your order number if your question is about an order.</p>
             </section>
 
             <section>

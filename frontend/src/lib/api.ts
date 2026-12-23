@@ -1,3 +1,5 @@
+import { codeSentTo, paymentOpened } from "./resume"
+
 // Every authenticated request goes through here, so there is exactly one
 // place that knows how to attach a token and what to do when one is rejected.
 
@@ -90,6 +92,8 @@ export async function logOut() {
         // and the cookie expires on its own.
     }
     clearToken();
+    paymentOpened.clear();
+    codeSentTo.clear();
 }
 
 // Goes up with every change made through this tab, so the saved product list

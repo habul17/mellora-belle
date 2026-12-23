@@ -52,7 +52,7 @@ function OrderDetail() {
     const shipped = order.shippedAt !== null;
 
     return (
-        <main>
+        <>
             <Container className="max-w-4xl pt-10 sm:pt-14">
                 <p className="mb-6 text-xs tracking-[0.14em] uppercase">
                     <Link to="/orders" className="text-muted hover:text-ink">← All orders</Link>
@@ -145,7 +145,7 @@ function OrderDetail() {
                     </p>
                 </div>
             </Container>
-        </main>
+        </>
     );
 }
 

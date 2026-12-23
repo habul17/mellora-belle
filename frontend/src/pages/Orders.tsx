@@ -44,7 +44,7 @@ function Orders() {
     }
 
     return (
-        <main>
+        <>
             <Container className="max-w-4xl pt-12 sm:pt-16">
                 <PageHeader title="My orders" />
 
@@ -74,7 +74,7 @@ function Orders() {
                     ))}
                 </ul>
             </Container>
-        </main>
+        </>
     );
 }
 

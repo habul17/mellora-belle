@@ -7,6 +7,7 @@ import AccountShell from "../components/AccountShell"
 import { Button, Field, Notice } from "../components/ui"
 import { inputClass, linkClass } from "../lib/styles"
 import { emailSuggestion, onlyDigits } from "../lib/typed"
+import { codeSentTo } from "../lib/resume"
 import { usePageTitle } from "../lib/usePageTitle"
 
 // Customers log in with a 6-digit code we email them: no password to
@@ -18,9 +19,12 @@ function Login() {
     const [searchParams] = useSearchParams();
     const from = searchParams.get("from");
     const sessionExpired = searchParams.get("expired") === "1";
-    const [email, setEmail] = useState("");
+    // Back from reading the email, to a page the phone has reloaded: carry on
+    // at the code, which is still good.
+    const [waiting] = useState(codeSentTo.read);
+    const [email, setEmail] = useState(waiting?.email ?? "");
     const [code, setCode] = useState("");
-    const [codeSent, setCodeSent] = useState(false);
+    const [codeSent, setCodeSent] = useState(waiting !== null);
     const [resent, setResent] = useState(false);
     const [message, setMessage] = useState("");
     const [submitting, setSubmitting] = useState(false);
@@ -59,6 +63,7 @@ function Login() {
                 return;
             }
 
+            codeSentTo.save({ email });
             setCode("");
             setCodeSent(true);
             setResent(again);
@@ -90,6 +95,7 @@ function Login() {
                 return;
             }
 
+            codeSentTo.clear();
             await finishLogin(data.accessToken);
             navigate(safeRedirect(from));
         } catch (err) {
@@ -108,6 +114,7 @@ function Login() {
     }
 
     function changeEmail() {
+        codeSentTo.clear();
         setCodeSent(false);
         setCode("");
         setMessage("");

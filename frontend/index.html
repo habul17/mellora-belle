@@ -12,6 +12,24 @@
     <!-- Connects early to the two servers every page needs. -->
     <link rel="preconnect" href="%VITE_API_URL%" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" />
+    <!-- The two fonts at the top of every page, asked for before the styles
+         that name them have arrived. -->
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="./node_modules/@fontsource-variable/jost/files/jost-latin-wght-normal.woff2" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="./node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff2" />
+    <!-- The same for the home page's first photo. Must match the first of HERO
+         in src/pages/Home.tsx (its widths and sizes too), or it loads twice. -->
+    <script>
+      if (location.pathname === "/") {
+        var hero = document.createElement("link");
+        var at = function (w) { return "https://res.cloudinary.com/ozdnlp8w/image/upload/f_auto,q_auto,c_limit,w_" + w + "/v1787977479/IMG_6654.jpg"; };
+        hero.rel = "preload";
+        hero.as = "image";
+        hero.fetchPriority = "high";
+        hero.imageSrcset = [400, 600, 800, 1200].map(function (w) { return at(w) + " " + w + "w"; }).join(", ");
+        hero.imageSizes = "(min-width: 640px) 33vw, 78vw";
+        document.head.appendChild(hero);
+      }
+    </script>
     <title>Mellora Belle | Designer kurthis and co-ord sets</title>
     <meta name="description" content="Designer kurthis and co-ord sets in bold floral prints. Shipped across India from Coimbatore, free on 2 or more items. Pay by UPI, card or net banking." />
     <meta name="theme-color" content="#faf7f2" />
