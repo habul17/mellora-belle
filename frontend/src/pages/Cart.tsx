@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react"
+import type { ReactNode } from "react"
 import { Link } from "react-router-dom"
 import { getGuestCart, updateGuestCartItem, removeFromGuestCart } from "../lib/guestCart"
 import { getToken, authFetch, failureMessage, sessionEnded } from "../lib/api"
@@ -17,6 +18,7 @@ import { usePageTitle } from "../lib/usePageTitle"
 import { Button, ButtonLink, Container, EmptyState, ErrorState, Notice, PageHeader, PageLoading } from "../components/ui"
 import { BagIcon } from "../components/icons"
 import { MergeNotice } from "../components/MergeNotice"
+import { Suggestions } from "../components/Suggestions"
 
 type CartLine = {
     id: string;
@@ -212,6 +214,7 @@ function Cart() {
     const offer = bestOffer(offerLines, offers);
     const nudge = offerNudge(offerLines, possibleOffers(offers, products ?? []));
     const blocked = lines.some((line) => line.problem);
+    const shippingFrom = formatPrice(Math.min(...Object.values(shipping.rates)));
 
     return (
         <>
@@ -223,7 +226,7 @@ function Cart() {
                 {message && <Notice tone="error" className="mb-6">{message}</Notice>}
 
                 <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-16">
-                    <ul className="divide-y divide-stone border-y border-stone">
+                    <ul className="self-start divide-y divide-stone border-y border-stone">
                         {lines.map((line) => {
                             const busy = busyId === line.id;
                             const name = line.slug
@@ -232,9 +235,10 @@ function Cart() {
 
                             return (
                                 <li key={line.id} className={`flex gap-4 py-6 transition-opacity sm:gap-6 ${busy ? "opacity-60" : ""}`}>
-                                    {line.image
-                                        ? <img src={sized(line.image, 240)} alt={line.productName} className="aspect-[2/3] w-24 shrink-0 bg-sand object-cover sm:w-28" />
-                                        : <div className="aspect-[2/3] w-24 shrink-0 bg-sand sm:w-28" />}
+                                    {/* The name beside it is the link for keyboards and screen readers. */}
+                                    <PhotoLink slug={line.slug}>
+                                        {line.image && <img src={sized(line.image, 240)} alt="" className="size-full object-cover" />}
+                                    </PhotoLink>
 
                                     <div className="flex min-w-0 flex-1 flex-col">
                                         <div className="flex justify-between gap-4">
@@ -293,9 +297,9 @@ function Cart() {
                                     <dd>Free</dd>
                                 </div>
                             ) : (
-                                <div className="flex justify-between text-muted">
+                                <div className="flex justify-between">
                                     <dt>Shipping</dt>
-                                    <dd>At checkout</dd>
+                                    <dd>From {shippingFrom}</dd>
                                 </div>
                             )}
                             {freeShipping && (
@@ -305,15 +309,17 @@ function Cart() {
                                 </div>
                             )}
                         </dl>
-                        {nudge && (
+                        {(nudge || !freeShipping) && (
                             <p className="mt-4 bg-plum-soft px-3 py-2.5 text-sm text-plum">
-                                {nudge} <Link to="/shop" className={linkClass}>Add more</Link>
+                                {!nudge ? "Add one more item for free shipping." : freeShipping ? nudge : `${nudge} Shipping becomes free too.`}
+                                {/* With one item, there are pieces to add just below. */}
+                                {freeShipping && <> <Link to="/shop" className={`whitespace-nowrap ${linkClass}`}>Add more</Link></>}
                             </p>
                         )}
                         <p className="mt-4 border-t border-stone pt-4 text-xs leading-relaxed text-muted">
                             {freeShipping
                                 ? `Free shipping on orders of ${shipping.freeFromItems} or more items.`
-                                : `Add one more item for free shipping. For a single item, shipping is ${formatPrice(shipping.rates.tamilNadu)} in Tamil Nadu and ${formatPrice(shipping.rates.restOfIndia)} for most of India.`}
+                                : `For a single item, shipping is ${formatPrice(shipping.rates.tamilNadu)} in Tamil Nadu and ${formatPrice(shipping.rates.restOfIndia)} for most of India.`}
                         </p>
                         {blocked ? (
                             <>
@@ -331,6 +337,12 @@ function Cart() {
                         </p>
                     </aside>
                 </div>
+
+                {/* Only until shipping is free: after that nothing competes with Checkout. */}
+                {!freeShipping && !blocked && products && (
+                    <Suggestions title="Add one more, ship free" products={products}
+                        beside={products.filter((p) => lines.some((line) => line.slug === p.slug))} />
+                )}
             </Container>
 
             {/* Phones: as on the product and payment pages, the next step stays in reach. */}
@@ -338,13 +350,20 @@ function Cart() {
                 <div data-buy-bar className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-4 border-t border-stone bg-ivory px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden">
                     <p className="shrink-0 leading-tight">
                         {formatPrice(subtotal - (offer?.discount ?? 0))}
-                        <span className="block text-xs text-muted">{freeShipping ? "Free shipping" : "Plus shipping"}</span>
+                        <span className="block text-xs text-muted">{freeShipping ? "Free shipping" : `Plus shipping from ${shippingFrom}`}</span>
                     </p>
                     <ButtonLink to="/checkout" className="flex-1">Checkout</ButtonLink>
                 </div>
             )}
         </>
     );
+}
+
+function PhotoLink({ slug, children }: { slug: string | null; children: ReactNode }) {
+    const box = "block aspect-[2/3] w-24 shrink-0 self-start bg-sand sm:w-28";
+    return slug
+        ? <Link to={`/products/${slug}`} tabIndex={-1} aria-hidden="true" className={box}>{children}</Link>
+        : <div className={box}>{children}</div>;
 }
 
 export default Cart

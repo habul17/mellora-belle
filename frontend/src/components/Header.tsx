@@ -3,7 +3,7 @@ import type { ReactNode } from "react"
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom"
 import { getToken, isAdmin, logOut, authFetchQuiet } from "../lib/api"
 import { getGuestCart } from "../lib/guestCart"
-import { onCartChange } from "../lib/cartCount"
+import { noteCount, onCartChange } from "../lib/cartCount"
 import { capsLinkClass, containerClass } from "../lib/styles"
 import { shipping } from "../lib/business"
 import { BagIcon, CloseIcon, MenuIcon, UserIcon } from "./icons"
@@ -49,6 +49,7 @@ function Header() {
     const admin = loggedIn && isAdmin();
     const onAdminPage = location.pathname.startsWith("/admin");
     const count = useCartCount(loggedIn);
+    useEffect(() => noteCount(count), [count]);
     const [menuOpen, setMenuOpen] = useState(false);
     const [menuKey, setMenuKey] = useState(location.key);
 

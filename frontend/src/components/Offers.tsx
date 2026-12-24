@@ -24,6 +24,7 @@ export function OffersSection({ offers }: { offers: Offer[] }) {
                     </ul>
                     <p className="mx-auto mt-8 max-w-xl text-sm leading-relaxed text-muted">
                         Mix any styles and colours. The saving comes off in your cart, no code needed.
+                        {offers.length > 1 && " One offer per order, always the biggest you qualify for."}
                         {offers.every((offer) => offer.minItems >= shipping.freeFromItems) && " Shipping is free too."}
                     </p>
                     <ButtonLink to="/shop" className="mt-8">Build your combo</ButtonLink>

@@ -57,3 +57,12 @@ export function possibleOffers(offers: Offer[], products: Product[]) {
     const categories = new Set(products.map((product) => product.categoryId)).size;
     return offers.filter((offer) => offer.minCategories <= categories);
 }
+
+// The line under a product's price. Only offers any items count towards: the
+// one needing several categories can't be put as "buy any 4".
+export function offerLine(offers: Offer[]) {
+    const [first, ...more] = offers.filter((offer) => offer.minCategories <= 1).sort((a, b) => a.minItems - b.minItems);
+    if (!first) return null;
+    const line = `Buy any ${first.minItems} items and save ${formatPrice(first.discount)}.`;
+    return more.some((offer) => offer.minItems > first.minItems && offer.discount > first.discount) ? `${line} More items save more.` : line;
+}

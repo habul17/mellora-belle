@@ -65,23 +65,6 @@ function Home() {
                 </div>
             </section>
 
-            {/* Deep plum with the logo's gold, centred, with a thin gold line
-                between columns (two by two on phones, four in a row on wide screens). */}
-            <section className="mt-16 bg-plum-dark text-ivory sm:mt-24">
-                <Container className="grid grid-cols-2 gap-y-12 py-14 lg:grid-cols-4 lg:py-20">
-                    {PROMISES.map(({ Icon, title, text }, i) => (
-                        <div key={title} className={`flex flex-col items-center border-gold/25 px-3 text-center lg:px-6 ${i % 2 === 1 ? "border-l" : ""} ${i === 2 ? "lg:border-l" : ""}`}>
-                            <Icon className="text-gold" width={30} height={30} strokeWidth={1.1} />
-                            <h2 className="mt-5 text-xl leading-tight sm:text-2xl">{title}</h2>
-                            <span className="mt-4 h-px w-8 bg-gold" aria-hidden="true" />
-                            <p className="mt-4 max-w-[15rem] text-[13px] leading-relaxed text-ivory/75">{text}</p>
-                        </div>
-                    ))}
-                </Container>
-            </section>
-
-            {products && <OffersSection offers={possibleOffers(offers, products)} />}
-
             <section className="pt-16 sm:pt-24">
                 <Container>
                     <div className="mb-8 flex items-end justify-between gap-4">
@@ -102,6 +85,23 @@ function Home() {
                             <SlowHint />
                         </>
                     )}
+                </Container>
+            </section>
+
+            {products && <OffersSection offers={possibleOffers(offers, products)} />}
+
+            {/* Deep plum with the logo's gold, centred, with a thin gold line
+                between columns (two by two on phones, four in a row on wide screens). */}
+            <section className="mt-16 bg-plum-dark text-ivory sm:mt-24">
+                <Container className="grid grid-cols-2 gap-y-12 py-14 lg:grid-cols-4 lg:py-20">
+                    {PROMISES.map(({ Icon, title, text }, i) => (
+                        <div key={title} className={`flex flex-col items-center border-gold/25 px-3 text-center lg:px-6 ${i % 2 === 1 ? "border-l" : ""} ${i === 2 ? "lg:border-l" : ""}`}>
+                            <Icon className="text-gold" width={30} height={30} strokeWidth={1.1} />
+                            <h2 className="mt-5 text-xl leading-tight sm:text-2xl">{title}</h2>
+                            <span className="mt-4 h-px w-8 bg-gold" aria-hidden="true" />
+                            <p className="mt-4 max-w-[15rem] text-[13px] leading-relaxed text-ivory/75">{text}</p>
+                        </div>
+                    ))}
                 </Container>
             </section>
 

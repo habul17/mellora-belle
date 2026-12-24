@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom"
 import type { Product } from "../lib/products"
-import { isSoldOut } from "../lib/products"
+import { bySize, isSoldOut } from "../lib/products"
 import { formatPrice, percentOff } from "../lib/format"
 import { sized, srcSet } from "../lib/images"
 import { badgeClass } from "../lib/styles"
@@ -25,6 +25,7 @@ export function ProductGridSkeleton({ count = 3 }: { count?: number }) {
                     <Skeleton className="aspect-[2/3]" />
                     <Skeleton className="mt-4 h-5 w-3/4" />
                     <Skeleton className="mt-2 h-4 w-1/3" />
+                    <Skeleton className="mt-2 h-3 w-1/4" />
                 </div>
             ))}
         </div>
@@ -36,6 +37,7 @@ function ProductCard({ product, eager }: { product: Product; eager: boolean }) {
     const soldOut = isSoldOut(product);
     const off = percentOff(product.basePrice, product.compareAtPrice);
     const [first, second] = product.images;
+    const sizes = [...new Set(bySize(product.variants).filter((v) => v.stockQuantity > 0).map((v) => v.size))];
 
     return (
         <Link to={`/products/${product.slug}`} className="group block">
@@ -63,6 +65,9 @@ function ProductCard({ product, eager }: { product: Product; eager: boolean }) {
                     <span className="ml-2 text-muted line-through">{formatPrice(product.compareAtPrice)}</span>
                 )}
             </p>
+            {sizes.length > 0 && (
+                <p className="mt-1 text-xs text-muted"><span className="sr-only">Sizes: </span>{sizes.join(" · ")}</p>
+            )}
         </Link>
     );
 }

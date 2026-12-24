@@ -2,22 +2,23 @@ import { useState, useEffect, useLayoutEffect, useRef } from "react"
 import type { ReactNode } from "react"
 import { Link, useParams } from "react-router-dom"
 import { addToGuestCart, getGuestCart, MAX_PER_ITEM } from "../lib/guestCart"
-import { getToken, authFetch, DOWN_MESSAGE, ServerDownError } from "../lib/api"
-import { announceCartChange } from "../lib/cartCount"
+import { getToken, authFetch, DOWN_MESSAGE, failureMessage, ServerDownError } from "../lib/api"
+import { announceCartChange, useCounted } from "../lib/cartCount"
 import { bySize, isSoldOut } from "../lib/products"
 import type { Product } from "../lib/products"
 import { useInView } from "../lib/useInView"
 import { loadProduct, seenProduct, useProducts } from "../lib/useProducts"
-import { possibleOffers } from "../lib/offers"
-import { ProductGrid } from "../components/ProductCard"
+import { offerLine, possibleOffers } from "../lib/offers"
+import { DeliveryCheck } from "../components/DeliveryCheck"
+import { Suggestions } from "../components/Suggestions"
 import { formatPrice, percentOff } from "../lib/format"
 import { sized, srcSet } from "../lib/images"
 import { usePageTitle } from "../lib/usePageTitle"
 import { trackAddToCart, trackViewItem } from "../lib/analytics"
 import { business, returns, shipping } from "../lib/business"
-import { badgeClass, capsLinkClass, eyebrowClass, linkClass, pageTitleClass, sectionTitleClass } from "../lib/styles"
+import { badgeClass, capsLinkClass, eyebrowClass, linkClass, pageTitleClass } from "../lib/styles"
 import { Button, ButtonLink, Container, EmptyState, ErrorState, Notice, Skeleton, SlowHint } from "../components/ui"
-import { ChevronLeft, ChevronRight, CloseIcon, ShareIcon, ZoomIcon } from "../components/icons"
+import { ChevronLeft, ChevronRight, CloseIcon, LockIcon, ReturnIcon, ShareIcon, ZoomIcon } from "../components/icons"
 import { CareList, DetailsTable, SizeChartTable } from "../components/ProductInfo"
 
 // "Only 2 left" shows at this stock level or below.
@@ -37,6 +38,7 @@ function ProductDetail() {
     const sizes = useRef<HTMLFieldSetElement>(null);
     const addButton = useRef<HTMLDivElement>(null);
     const buttonInView = useInView(addButton, product);
+    const inCart = useCounted();
 
     // Moving to another product starts over: nothing selected, no old message.
     if (loadedSlug !== slug) {
@@ -77,7 +79,10 @@ function ProductDetail() {
     }
 
     const variants = bySize(product.variants);
-    const selected = variants.find((v) => v.id === selectedVariantId) ?? null;
+    // Only a piece made in one size is chosen for them. The last size left of
+    // several isn't: it may not be theirs, and sizes can't be returned.
+    const only = variants.length === 1 && variants[0]!.stockQuantity > 0 ? variants[0]! : null;
+    const selected = variants.find((v) => v.id === selectedVariantId) ?? only;
     const price = selected?.priceOverride ?? product.basePrice;
     const off = percentOff(price, product.compareAtPrice);
     const soldOut = isSoldOut(product);
@@ -107,10 +112,10 @@ function ProductDetail() {
                 }
                 announceCartChange();
             } else {
-                const inCart = getGuestCart().find((item) => item.variantId === selected.id)?.quantity ?? 0;
-                if (inCart >= Math.min(selected.stockQuantity, MAX_PER_ITEM)) {
+                const already = getGuestCart().find((item) => item.variantId === selected.id)?.quantity ?? 0;
+                if (already >= Math.min(selected.stockQuantity, MAX_PER_ITEM)) {
                     setMessage({
-                        tone: "error", text: inCart >= MAX_PER_ITEM
+                        tone: "error", text: already >= MAX_PER_ITEM
                             ? `You can order up to ${MAX_PER_ITEM} of each item.`
                             : `We only have ${selected.stockQuantity} in this size, and ${selected.stockQuantity === 1 ? "it's" : "they're"} already in your cart.`
                     });
@@ -130,15 +135,14 @@ function ProductDetail() {
 
             setMessage({ tone: "success", text: `Added size ${selected.size} to your cart.` });
             trackAddToCart({ id: product.id, name: product.name, price: selected.priceOverride ?? product.basePrice, quantity: 1, size: selected.size });
-        } catch {
-            setMessage({ tone: "error", text: "We couldn't reach the shop. Check your connection and try again." });
+        } catch (err) {
+            setMessage({ tone: "error", text: failureMessage(err) });
         } finally {
             setAdding(false);
         }
     }
 
-    // The best saving on offer, for the line under the price.
-    const topOffer = possibleOffers(offers, products ?? []).sort((a, b) => a.minItems - b.minItems)[0];
+    const saving = offerLine(possibleOffers(offers, products ?? []));
 
     return (
         <>
@@ -170,13 +174,9 @@ function ProductDetail() {
                             )}
                         </p>
                         <p className="mt-2 text-sm text-muted">
-                            Free shipping on {shipping.freeFromItems} or more items. <Link to="/shipping" className={linkClass}>See rates</Link>
+                            Free shipping on {shipping.freeFromItems} or more items.
                         </p>
-                        {topOffer && !soldOut && (
-                            <p className="mt-1 text-sm text-plum">
-                                Buy any {topOffer.minItems} items and save {formatPrice(topOffer.discount)}. More items save more.
-                            </p>
-                        )}
+                        {saving && !soldOut && <p className="mt-1 text-sm text-plum">{saving}</p>}
 
                         {colours.length > 0 && (
                             <p className="mt-8 text-sm"><span className="text-muted">Colour:</span> {colours.join(", ")}</p>
@@ -194,7 +194,7 @@ function ProductDetail() {
                             <div className="clear-both grid grid-cols-5 gap-2">
                                 {variants.map((variant) => {
                                     const out = variant.stockQuantity <= 0;
-                                    const isSelected = variant.id === selectedVariantId;
+                                    const isSelected = variant.id === selected?.id;
                                     return (
                                         <button key={variant.id} type="button" disabled={out} aria-pressed={isSelected}
                                             onClick={() => { setSelectedVariantId(variant.id); setMessage(null); }}
@@ -215,6 +215,13 @@ function ProductDetail() {
                             <p className="mt-3 text-sm text-plum">Only {selected.stockQuantity} left in this size.</p>
                         )}
 
+                        {!soldOut && (
+                            <p className="mt-3 text-sm text-muted">
+                                Between sizes? <a href={business.phoneHref} className={linkClass}>Call</a> or{" "}
+                                <a href={`mailto:${business.email}`} className={linkClass}>email us</a> first, as we can't take back a size that doesn't fit.
+                            </p>
+                        )}
+
                         <div ref={addButton}>
                             <Button className="mt-6 w-full" onClick={handleAddToCart} disabled={adding || soldOut}>
                                 {soldOut ? "Sold out" : adding ? "Adding…" : "Add to cart"}
@@ -224,9 +231,19 @@ function ProductDetail() {
                         {message && (
                             <Notice tone={message.tone} className="mt-4">
                                 {message.text}
-                                {message.tone === "success" && <> <Link to="/cart" className={`font-medium ${linkClass}`}>View cart</Link></>}
+                                {message.tone === "success" && inCart !== null && inCart < shipping.freeFromItems && (
+                                    <> <Link to="/shop" className={linkClass}>Add one more</Link> and shipping is free.</>
+                                )}
                             </Notice>
                         )}
+                        {message?.tone === "success" && <ButtonLink to="/cart" variant="secondary" className="mt-3 w-full">View cart</ButtonLink>}
+
+                        <ul className="mt-6 space-y-2 text-sm text-muted">
+                            <li className="flex items-start gap-2.5"><LockIcon width={18} height={18} className="mt-px shrink-0" /> UPI, cards and netbanking through Razorpay</li>
+                            <li className="flex items-start gap-2.5"><ReturnIcon width={18} height={18} className="mt-px shrink-0" /> Damaged or wrong item? We'll replace it, or refund you</li>
+                        </ul>
+
+                        {!soldOut && <DeliveryCheck />}
 
                         <div className="mt-10 divide-y divide-stone border-y border-stone">
                             <Details title="Description" open>
@@ -274,7 +291,7 @@ function ProductDetail() {
                         </div>
                     </div>
                 </div>
-                <GoesWellWith product={product} products={products ?? []} />
+                <Suggestions title="You may also like" beside={[product]} products={products ?? []} />
             </Container>
 
             {/* Phones: the price and the button stay in reach while the real ones
@@ -325,25 +342,6 @@ function ShareButton({ name, slug }: { name: string; slug: string }) {
     );
 }
 
-// Other pieces to look at, different categories first (a combo needs a mix).
-// Always the same order for the same product, so nothing jumps about.
-function GoesWellWith({ product, products }: { product: Product; products: Product[] }) {
-    const others = products.filter((p) => p.id !== product.id && !isSoldOut(p));
-    const picks = [
-        ...others.filter((p) => p.categoryId !== product.categoryId),
-        ...others.filter((p) => p.categoryId === product.categoryId),
-    ].slice(0, 4);
-    if (picks.length === 0) return null;
-
-    return (
-        // Two by two on phones; one row of three on wide screens.
-        <section className="mt-20 lg:[&_a:nth-child(4)]:hidden" aria-labelledby="goes-with">
-            <h2 id="goes-with" className={`mb-8 ${sectionTitleClass}`}>You may also like</h2>
-            <ProductGrid products={picks} eager={false} />
-        </section>
-    );
-}
-
 // Lets Google show the price and "In stock" in its results.
 function ProductStructuredData({ product }: { product: Product }) {
     const data = {
@@ -368,8 +366,14 @@ function ProductStructuredData({ product }: { product: Product }) {
     return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }} />;
 }
 
-const SIZE_HELP = "We can't take returns for a size that doesn't fit. If you're between sizes, " +
-    `email ${business.email} or call ${business.phone} before you order and we'll help you choose.`;
+const SIZE_HELP = (
+    <>
+        We can't take returns for a size that doesn't fit. If you're between sizes,
+        email <a href={`mailto:${business.email}`} className={linkClass}>{business.email}</a> or
+        call <a href={business.phoneHref} className={`whitespace-nowrap ${linkClass}`}>{business.phone}</a> before
+        you order and we'll help you choose.
+    </>
+);
 
 // Opens over the page, next to the size buttons, so choosing a size doesn't
 // mean losing your place.
