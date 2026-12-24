@@ -55,10 +55,11 @@ authenticator.options = { window: 1 };
 
 const app = express();
 
-// Render puts exactly one proxy in front of the app. Trusting that one hop
-// makes req.ip the visitor's address (for rate limits); trusting more would
-// let a visitor pick their own address with a fake X-Forwarded-For header.
-app.set("trust proxy", 1);
+// Three of the hosting's own machines stand between a visitor and the app
+// (seen live, 24 Dec 2026). Trusting exactly those makes req.ip the visitor's
+// address, for the rate limits. Fewer: everyone shares one limit. More: a
+// visitor could pick their address with a fake X-Forwarded-For header.
+app.set("trust proxy", 3);
 
 // Standard security headers (no sniffing, no framing, HSTS, no X-Powered-By).
 app.use(helmet());
@@ -1579,19 +1580,22 @@ app.post("/webhooks/razorpay", async (req, res) => {
     }
 });
 
-// Once after each start: whether req.ip, which the limits count by, is the
-// visitor's own address or one of the hosting's. Says so without any address.
-let hopsNoted = false;
-function noteHops(req: express.Request) {
+// Whether req.ip, which the limits count by, is the visitor's own address or
+// one of the hosting's. Said once for each kind of route a request takes, and
+// without any address, so a change at the hosting shows in the logs.
+const routesNoted = new Set<string>();
+function noteRoute(req: express.Request) {
     const visitor = req.get("cf-connecting-ip");
-    if (hopsNoted || !visitor) return;
-    hopsNoted = true;
+    if (!visitor || routesNoted.size >= 10) return;
     const hops = (req.get("x-forwarded-for") ?? "").split(",").map((hop) => hop.trim());
-    console.log(`Visitor address check: ${hops.length} forwarded hop(s), visitor is number ${hops.lastIndexOf(visitor) + 1}, req.ip is the visitor: ${req.ip === visitor}`);
+    const route = `${hops.length} forwarded hop(s), visitor is number ${hops.lastIndexOf(visitor) + 1}, req.ip is the visitor: ${req.ip === visitor}`;
+    if (routesNoted.has(route)) return;
+    routesNoted.add(route);
+    console.log(`Visitor address check: ${route}`);
 }
 
 app.get("/health", (req, res) => {
-    noteHops(req);
+    noteRoute(req);
     res.json({
         status: "ok"
     })
