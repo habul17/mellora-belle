@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react"
 import type { ButtonHTMLAttributes, ReactNode } from "react"
 import { Link } from "react-router-dom"
-import { buttonClass, containerClass, eyebrowClass } from "../lib/styles"
+import { buttonClass, container, eyebrowClass, linkClass, pageTitleClass } from "../lib/styles"
 import { business } from "../lib/business"
 import { DOWN_MESSAGE, DOWN_TITLE } from "../lib/api"
-import type { ButtonVariant } from "../lib/styles"
+import type { ButtonVariant, WIDTHS } from "../lib/styles"
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant };
 
@@ -45,8 +45,8 @@ export function Notice({ tone = "info", children, className = "" }:
     );
 }
 
-export function Container({ children, className = "" }: { children: ReactNode; className?: string }) {
-    return <div className={`${containerClass} ${className}`}>{children}</div>;
+export function Container({ children, width, className = "" }: { children: ReactNode; width?: keyof typeof WIDTHS; className?: string }) {
+    return <div className={`${container(width)} ${className}`}>{children}</div>;
 }
 
 // The heading block at the top of most pages.
@@ -54,7 +54,7 @@ export function PageHeader({ eyebrow, title, children }: { eyebrow?: string; tit
     return (
         <header className="mb-8 sm:mb-10">
             {eyebrow && <p className={`${eyebrowClass} mb-3`}>{eyebrow}</p>}
-            <h1 className="text-4xl leading-tight sm:text-5xl">{title}</h1>
+            <h1 className={pageTitleClass}>{title}</h1>
             {children && <div className="mt-3 max-w-2xl text-muted">{children}</div>}
         </header>
     );
@@ -104,9 +104,9 @@ export function PageLoading() {
 export function EmptyState({ title, icon, children, action }:
     { title: string; icon?: ReactNode; children?: ReactNode; action?: ReactNode }) {
     return (
-        <Container className="flex flex-col items-center py-20 text-center sm:py-28">
+        <Container className="flex flex-col items-center py-16 text-center sm:py-24">
             {icon && <div className="mb-5 text-muted">{icon}</div>}
-            <h1 className="text-3xl sm:text-4xl">{title}</h1>
+            <h1 className={pageTitleClass}>{title}</h1>
             {children && <div className="mt-3 max-w-md text-muted">{children}</div>}
             {action && <div className="mt-8">{action}</div>}
         </Container>
@@ -124,8 +124,8 @@ export function ErrorState({ message }: { message: string }) {
             {down && (
                 <p className="mt-4">
                     Want something now? Message us on{" "}
-                    <a href={business.instagram.url} target="_blank" rel="noopener noreferrer" className="text-plum underline underline-offset-4">Instagram</a>
-                    {" "}or call <a href={business.phoneHref} className="whitespace-nowrap text-plum underline underline-offset-4">{business.phone}</a>.
+                    <a href={business.instagram.url} target="_blank" rel="noopener noreferrer" className={linkClass}>Instagram</a>
+                    {" "}or call <a href={business.phoneHref} className={`whitespace-nowrap ${linkClass}`}>{business.phone}</a>.
                 </p>
             )}
         </EmptyState>

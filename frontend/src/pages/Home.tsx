@@ -3,13 +3,13 @@ import { ButtonLink, Container, ErrorState, SlowHint } from "../components/ui"
 import { ProductGrid, ProductGridSkeleton } from "../components/ProductCard"
 import { OffersSection } from "../components/Offers"
 import { ReelsSection } from "../components/Reels"
-import { ChatIcon, LockIcon, ReturnIcon, TruckIcon } from "../components/icons"
+import { ChatIcon, ChevronRight, LockIcon, ReturnIcon, TruckIcon } from "../components/icons"
 import { possibleOffers } from "../lib/offers"
 import { useProducts } from "../lib/useProducts"
 import { usePageTitle } from "../lib/usePageTitle"
 import { sized, srcSet } from "../lib/images"
 import { business, shipping } from "../lib/business"
-import { eyebrowClass } from "../lib/styles"
+import { badgeClass, capsLinkClass, eyebrowClass, sectionTitleClass } from "../lib/styles"
 
 // Hardcoded on purpose (Phase 9): the hero shows before the server answers,
 // which matters when the free server is waking up. Each photo opens its
@@ -35,7 +35,7 @@ function Home() {
 
     return (
         <>
-            <section className="pt-12 sm:pt-16">
+            <section className="pt-10 sm:pt-16">
                 <Container className="text-center">
                     <p className={eyebrowClass}>The first collection</p>
                     <h1 className="mx-auto mt-4 max-w-3xl text-5xl leading-[1.05] sm:text-6xl lg:text-7xl">
@@ -49,7 +49,7 @@ function Home() {
                 </Container>
 
                 {/* Phones swipe through the three; wider screens see them side by side. */}
-                <div className="mx-auto mt-12 flex max-w-[1400px] snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mt-16 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-6 lg:px-8">
+                <div className="mx-auto mt-10 flex max-w-[1400px] snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mt-16 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-6 lg:px-8">
                     {HERO.map((photo, i) => (
                         <Link key={photo.slug} to={products && !products.some((p) => p.slug === photo.slug) ? "/shop" : `/products/${photo.slug}`}
                             className="group relative w-[78%] shrink-0 snap-center overflow-hidden bg-sand sm:w-auto">
@@ -57,7 +57,7 @@ function Home() {
                                 sizes="(min-width: 640px) 33vw, 78vw" alt={`${photo.name}, worn outdoors`}
                                 loading={i === 0 ? "eager" : "lazy"} fetchPriority={i === 0 ? "high" : "auto"}
                                 className="aspect-[3/4] w-full object-cover object-top transition-transform duration-700 group-hover:scale-[1.03]" />
-                            <span className="absolute bottom-4 left-4 bg-ivory/90 px-3 py-1.5 text-[11px] font-medium tracking-[0.18em] uppercase">
+                            <span className={`absolute bottom-3 left-3 bg-ivory ${badgeClass}`}>
                                 {photo.name}
                             </span>
                         </Link>
@@ -84,13 +84,13 @@ function Home() {
 
             <section className="pt-16 sm:pt-24">
                 <Container>
-                    <div className="mb-10 flex items-end justify-between gap-4">
+                    <div className="mb-8 flex items-end justify-between gap-4">
                         <div>
                             <p className={eyebrowClass}>Shop</p>
-                            <h2 className="mt-3 text-4xl sm:text-5xl">The collection</h2>
+                            <h2 className={`mt-3 ${sectionTitleClass}`}>The collection</h2>
                         </div>
-                        <Link to="/shop" className="shrink-0 border-b border-ink pb-0.5 text-[13px] tracking-[0.16em] uppercase transition-colors hover:border-plum hover:text-plum">
-                            View all
+                        <Link to="/shop" className={`-mb-2 shrink-0 ${capsLinkClass}`}>
+                            View all <ChevronRight width={14} height={14} />
                         </Link>
                     </div>
 
@@ -114,7 +114,7 @@ function Home() {
                         className="aspect-[4/5] w-full bg-sand object-cover" />
                     <div className="lg:max-w-md">
                         <p className={eyebrowClass}>Our story</p>
-                        <h2 className="mt-3 text-4xl leading-tight sm:text-5xl">A small label from {business.city.split(",")[0]}</h2>
+                        <h2 className={`mt-3 ${sectionTitleClass}`}>A small label from {business.city.split(",")[0]}</h2>
                         <p className="mt-5 leading-relaxed text-muted">
                             {business.name} makes clothes you reach for every day that still feel special.
                             We choose every print for its colour, check each piece before it's packed, and

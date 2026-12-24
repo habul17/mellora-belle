@@ -53,10 +53,10 @@ export const returns = {
 
 // The six pages that link from the footer, in display order.
 export const policyLinks = [
-    { to: "/contact", label: "Contact Us" },
-    { to: "/shipping", label: "Shipping & Delivery" },
-    { to: "/refunds", label: "Cancellation & Refunds" },
+    { to: "/contact", label: "Contact us" },
+    { to: "/shipping", label: "Shipping & delivery" },
+    { to: "/refunds", label: "Cancellation & refunds" },
     { to: "/pricing", label: "Pricing" },
-    { to: "/terms", label: "Terms & Conditions" },
-    { to: "/privacy", label: "Privacy Policy" },
+    { to: "/terms", label: "Terms & conditions" },
+    { to: "/privacy", label: "Privacy policy" },
 ];

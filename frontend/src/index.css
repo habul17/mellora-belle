@@ -58,6 +58,10 @@
 }
 
 @layer base {
+    :root {
+        --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231d1a1b' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    }
+
     html {
         -webkit-tap-highlight-color: transparent;
     }
@@ -91,7 +95,14 @@
     }
 }
 
-/* On phones a product page has a bar along the bottom: keep the end of the
+@layer components {
+    .select-arrow {
+        appearance: none;
+        background: white var(--select-arrow) no-repeat right 0.75rem center / 1.25rem;
+    }
+}
+
+/* On phones the product, cart and payment pages have a bar along the bottom: keep the end of the
    footer clear of it. */
 @media (width < 64rem) {
     #root:has([data-buy-bar]) footer { padding-bottom: 5rem; }
@@ -112,8 +123,9 @@
     .admin a { @apply text-plum underline underline-offset-2; }
     /* 16px text stops iPhones zooming in when a field is tapped. */
     .admin input:not([type="checkbox"]), .admin select, .admin textarea {
-        @apply mr-2 mb-1 max-w-full border border-stone bg-white px-3 py-2 text-base;
+        @apply mr-2 mb-1 min-h-11 max-w-full border border-stone bg-white px-3 py-2 text-base;
     }
+    .admin select { appearance: none; padding-right: 2.5rem; background: white var(--select-arrow) no-repeat right 0.75rem center / 1.25rem; }
     .admin textarea { @apply mr-0 w-full; }
     .admin input[type="checkbox"] { @apply mr-2 size-5 align-middle accent-plum; }
     .admin button {

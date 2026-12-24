@@ -9,8 +9,8 @@ const trackers = [googleAnalyticsOn && "Google Analytics", metaPixelOn && "the M
 
 function Privacy() {
     return (
-        <PolicyPage title="Privacy Policy">
-            <h1>Privacy Policy</h1>
+        <PolicyPage title="Privacy policy">
+            <h1>Privacy policy</h1>
             <p>Last updated: {business.policiesUpdated}</p>
             <p>
                 This policy explains what personal data {business.name} ({business.legalName})

@@ -4,7 +4,7 @@ import { Link, Navigate, useSearchParams } from "react-router-dom"
 import { getToken, authFetch, authDownload, failureMessage } from "../lib/api"
 import { formatPrice } from "../lib/format"
 import { sized } from "../lib/images"
-import { statusLabel, formatDate, formatDateTime, courierProblem } from "../lib/orders"
+import { statusLabel, formatDate, formatDateTime, courierProblem, toneFor } from "../lib/orders"
 import type { AdminOrderView, OrderStatus } from "../lib/orders"
 import AdminPage from "../components/AdminPage"
 
@@ -434,7 +434,8 @@ function AdminOrders() {
                 return (
                     <section key={order.id}>
                         <h2>
-                            Order #{order.number} — {adminLabel(order)}
+                            Order #{order.number}{" "}
+                            <span className={`ml-1 inline-block px-2 text-sm ${toneFor(order)}`}>{adminLabel(order)}</span>
                             {waiting(order) && <span className="ml-2 inline-block bg-rust-soft px-2 text-sm text-rust">{waiting(order)}</span>}
                         </h2>
                         <p>

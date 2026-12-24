@@ -4,8 +4,8 @@ import PolicyPage from "../../components/PolicyPage";
 
 function Contact() {
     return (
-        <PolicyPage title="Contact Us">
-            <h1>Contact Us</h1>
+        <PolicyPage title="Contact us">
+            <h1>Contact us</h1>
             <p>Questions about an order, a size or a return? We're happy to help.</p>
 
             <section>

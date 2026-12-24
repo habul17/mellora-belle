@@ -4,7 +4,7 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom"
 import { getToken, isAdmin, logOut, authFetchQuiet } from "../lib/api"
 import { getGuestCart } from "../lib/guestCart"
 import { onCartChange } from "../lib/cartCount"
-import { containerClass } from "../lib/styles"
+import { capsLinkClass, containerClass } from "../lib/styles"
 import { shipping } from "../lib/business"
 import { BagIcon, CloseIcon, MenuIcon, UserIcon } from "./icons"
 import { Logo } from "./Logo"
@@ -38,7 +38,7 @@ function useCartCount(loggedIn: boolean) {
 }
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-    `text-[13px] uppercase tracking-[0.16em] transition-colors hover:text-plum ${isActive ? "text-plum" : ""}`;
+    `py-3 text-[13px] uppercase tracking-[0.14em] transition-colors hover:text-plum ${isActive ? "text-plum" : ""}`;
 
 function Header() {
     // Re-renders the header on every page change, so it picks up a login or
@@ -67,7 +67,7 @@ function Header() {
     return (
         <>
             {!onAdminPage && (
-                <aside aria-label="Offer" className="bg-ink px-4 py-2 text-center text-[11px] tracking-[0.18em] text-ivory uppercase">
+                <aside aria-label="Offer" className="bg-ink px-4 py-2 text-center text-[11px] tracking-[0.14em] text-ivory uppercase">
                     Free shipping across India on {shipping.freeFromItems}+ items
                 </aside>
             )}
@@ -75,7 +75,7 @@ function Header() {
             <header className="sticky top-0 z-40 border-b border-stone bg-ivory/95 backdrop-blur">
                 <div className={`${containerClass} grid h-16 grid-cols-[1fr_auto_1fr] items-center sm:h-20`}>
                     <div className="flex items-center gap-8">
-                        <button type="button" className="-ml-2 p-2 lg:hidden" aria-label="Open menu"
+                        <button type="button" className="-ml-3 flex size-11 items-center justify-center lg:hidden" aria-label="Open menu"
                             aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
                             <MenuIcon />
                         </button>
@@ -87,7 +87,7 @@ function Header() {
 
                     <Link to="/"><Logo /></Link>
 
-                    <div className="flex items-center justify-end gap-4 sm:gap-6">
+                    <div className="flex items-center justify-end lg:gap-4">
                         <nav aria-label="Account" className="hidden items-center gap-6 lg:flex">
                             {loggedIn ? (
                                 <>
@@ -101,14 +101,14 @@ function Header() {
                                 <NavLink to="/login" className={navLinkClass}>Log in</NavLink>
                             )}
                         </nav>
-                        <Link to={admin ? "/admin/orders" : loggedIn ? "/orders" : "/login"} className="p-1 lg:hidden"
+                        <Link to={admin ? "/admin/orders" : loggedIn ? "/orders" : "/login"} className="flex size-11 max-[380px]:w-10 items-center justify-center lg:hidden"
                             aria-label={admin ? "Admin" : loggedIn ? "My orders" : "Log in"}>
                             <UserIcon />
                         </Link>
-                        <Link to="/cart" className="relative -mr-1 p-1" aria-label={`Cart, ${count} ${count === 1 ? "item" : "items"}`}>
+                        <Link to="/cart" className="relative -mr-3 flex size-11 max-[380px]:w-10 items-center justify-center" aria-label={`Cart, ${count} ${count === 1 ? "item" : "items"}`}>
                             <BagIcon />
                             {count > 0 && (
-                                <span className="absolute -top-0.5 -right-1 flex size-[18px] items-center justify-center rounded-full bg-plum text-[10px] font-medium text-ivory">
+                                <span className="absolute top-1 right-0.5 flex size-[18px] items-center justify-center rounded-full bg-plum text-[10px] font-medium text-ivory">
                                     {count > 99 ? "99+" : count}
                                 </span>
                             )}
@@ -122,11 +122,11 @@ function Header() {
                     <nav className="absolute inset-y-0 left-0 flex w-[82%] max-w-xs flex-col bg-ivory px-6 py-5 shadow-xl">
                         <div className="mb-8 flex items-center justify-between">
                             <Logo size="menu" />
-                            <button type="button" className="-mr-2 p-2" aria-label="Close menu" onClick={() => setMenuOpen(false)}>
+                            <button type="button" className="-mr-3 flex size-11 items-center justify-center" aria-label="Close menu" onClick={() => setMenuOpen(false)}>
                                 <CloseIcon />
                             </button>
                         </div>
-                        <div className="flex flex-col gap-5 font-serif text-2xl">
+                        <div className="flex flex-col font-serif text-2xl [&>a]:py-2.5">
                             <Link to="/">Home</Link>
                             <Link to="/shop">Shop all</Link>
                             <Link to="/cart">Cart{count > 0 && ` (${count})`}</Link>
@@ -134,10 +134,10 @@ function Header() {
                             {admin && <Link to="/admin/orders">Admin</Link>}
                             <Link to="/contact">Contact</Link>
                         </div>
-                        <div className="mt-auto border-t border-stone pt-5 text-sm">
+                        <div className="mt-auto border-t border-stone pt-3">
                             {loggedIn
-                                ? <button type="button" onClick={handleLogOut} className="uppercase tracking-[0.16em]">Log out</button>
-                                : <Link to="/login" className="uppercase tracking-[0.16em]">Log in</Link>}
+                                ? <button type="button" onClick={handleLogOut} className={capsLinkClass}>Log out</button>
+                                : <Link to="/login" className={capsLinkClass}>Log in</Link>}
                         </div>
                     </nav>
                 </MenuDialog>

@@ -9,7 +9,7 @@ import { announceCartChange } from "../lib/cartCount"
 import { formatPrice } from "../lib/format"
 import { sized } from "../lib/images"
 import { usePageTitle } from "../lib/usePageTitle"
-import { inputClass, linkClass } from "../lib/styles"
+import { capsLinkClass, inputClass, linkClass, pageTitleClass, selectClass } from "../lib/styles"
 import { Button, ButtonLink, Container, EmptyState, ErrorState, Field, Notice, PageLoading } from "../components/ui"
 import { CheckIcon } from "../components/icons"
 import StatusBadge from "../components/StatusBadge"
@@ -54,14 +54,14 @@ function OrderDetail() {
 
     return (
         <>
-            <Container className="max-w-4xl pt-10 sm:pt-14">
-                <p className="mb-6 text-xs tracking-[0.14em] uppercase">
-                    <Link to="/orders" className="text-muted hover:text-ink">← All orders</Link>
+            <Container width="order" className="pt-2 sm:pt-6">
+                <p className="mb-2 sm:mb-3">
+                    <Link to="/orders" className={`text-muted ${capsLinkClass}`}>← All orders</Link>
                 </p>
 
                 <header className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-stone pb-6">
                     <div>
-                        <h1 className="text-4xl sm:text-5xl">Order #{order.number}</h1>
+                        <h1 className={pageTitleClass}>Order #{order.number}</h1>
                         <p className="mt-2 text-sm text-muted">{order.status === "PENDING" || neverPaid(order) ? "Started" : "Placed"} on {formatDate(order.paidAt ?? order.createdAt)}</p>
                     </div>
                     <StatusBadge order={order} />
@@ -77,7 +77,7 @@ function OrderDetail() {
                                 return (
                                     <li key={step.status} className="flex flex-col gap-2">
                                         <span className={`h-1 ${done ? "bg-plum" : "bg-stone"}`} />
-                                        <span className={`flex items-center gap-1 text-xs tracking-[0.1em] uppercase sm:text-[13px] ${done ? "text-ink" : "text-muted"}`}>
+                                        <span className={`flex items-center gap-1 text-[11px] tracking-[0.08em] uppercase sm:text-xs sm:tracking-[0.14em] ${done ? "text-ink" : "text-muted"}`}>
                                             {done && <CheckIcon width={14} height={14} className="hidden text-plum sm:block" />}
                                             <span className="sr-only">{done ? "Done: " : "Not yet: "}</span>
                                             {step.label}
@@ -118,7 +118,7 @@ function OrderDetail() {
                                             ? <img src={sized(item.image, 160)} alt={item.productName} className="aspect-[2/3] w-16 shrink-0 bg-sand object-cover" />
                                             : <div className="aspect-[2/3] w-16 shrink-0 bg-sand" />}
                                         <p className="flex-1">
-                                            <Link to={`/products/${item.slug}`} className="font-serif text-lg hover:text-plum">{item.productName}</Link><br />
+                                            <Link to={`/products/${item.slug}`} className="font-serif text-lg leading-snug hover:text-plum">{item.productName}</Link><br />
                                             <span className="text-muted">Size {item.size} × {item.quantity}</span>
                                         </p>
                                         <p>{formatPrice(item.price * item.quantity)}</p>
@@ -258,7 +258,7 @@ function PendingPayment({ order, onChange }: FormProps) {
             </p>
             <p className="mt-2">Closed the payment window without paying? <Link to="/checkout" className={linkClass}>Go back to checkout</Link></p>
             <button type="button" disabled={busy} onClick={() => { setBusy(true); setAsked((n) => n + 1); }}
-                className="mt-1 min-h-11 font-medium underline underline-offset-4 disabled:text-muted disabled:no-underline">
+                className="mt-1 min-h-11 font-medium underline decoration-muted/60 underline-offset-4 disabled:text-muted disabled:no-underline">
                 {busy ? "Checking…" : "Check again"}
             </button>
         </Notice>
@@ -334,7 +334,7 @@ function ReturnForm({ order, onChange }: FormProps) {
                 wrong size ordered. See our <Link to="/refunds" className={linkClass}>returns policy</Link>.
             </p>
             <Field label="Reason" className="mt-4">
-                <select value={reason} className={inputClass} onChange={(e) => setReason(e.target.value)}>
+                <select value={reason} className={selectClass} onChange={(e) => setReason(e.target.value)}>
                     <option value="">Choose one…</option>
                     {RETURN_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
                 </select>

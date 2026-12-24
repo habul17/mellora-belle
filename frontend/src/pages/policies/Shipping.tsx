@@ -4,8 +4,8 @@ import PolicyPage from "../../components/PolicyPage";
 
 function Shipping() {
     return (
-        <PolicyPage title="Shipping & Delivery">
-            <h1>Shipping &amp; Delivery</h1>
+        <PolicyPage title="Shipping & delivery">
+            <h1>Shipping &amp; delivery</h1>
             <p>Last updated: {business.policiesUpdated}</p>
 
             <section>
@@ -83,7 +83,7 @@ function Shipping() {
                 <p>
                     If your parcel arrives damaged or you receive the wrong item, tell us
                     within {returns.returnWindowDays} days of delivery. See
-                    our <Link to="/refunds">Cancellation &amp; Refunds</Link> policy. We'll cover the
+                    our <Link to="/refunds">Cancellation &amp; refunds</Link> policy. We'll cover the
                     return shipping.
                 </p>
             </section>

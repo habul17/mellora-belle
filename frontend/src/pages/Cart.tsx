@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { Link } from "react-router-dom"
 import { getGuestCart, updateGuestCartItem, removeFromGuestCart } from "../lib/guestCart"
 import { getToken, authFetch, failureMessage, sessionEnded } from "../lib/api"
@@ -11,7 +11,8 @@ import { MAX_PER_ITEM } from "../lib/guestCart"
 import { shipping } from "../lib/business"
 import { formatPrice } from "../lib/format"
 import { sized } from "../lib/images"
-import { linkClass } from "../lib/styles"
+import { capsLinkClass, linkClass, pageTopClass } from "../lib/styles"
+import { useInView } from "../lib/useInView"
 import { usePageTitle } from "../lib/usePageTitle"
 import { Button, ButtonLink, Container, EmptyState, ErrorState, Notice, PageHeader, PageLoading } from "../components/ui"
 import { BagIcon } from "../components/icons"
@@ -119,6 +120,8 @@ function Cart() {
     const [error, setError] = useState<string | null>(null);
     const [message, setMessage] = useState("");
     const [busyId, setBusyId] = useState<string | null>(null);
+    const checkoutButton = useRef<HTMLDivElement>(null);
+    const checkoutInView = useInView(checkoutButton, lines);
 
     function reload() {
         return fetchLines()
@@ -212,7 +215,7 @@ function Cart() {
 
     return (
         <>
-            <Container className="pt-12 sm:pt-16">
+            <Container className={pageTopClass}>
                 <PageHeader title="Your cart" />
 
                 <MergeNotice className="mb-6" />
@@ -242,7 +245,7 @@ function Cart() {
                                                 {line.problem && <p className="mt-2 text-sm text-rust">{line.problem}</p>}
                                                 {line.problem && line.stock !== null && line.stock > 0 && line.stock < line.quantity && (
                                                     <button type="button" disabled={busy} onClick={() => changeQuantity(line, line.stock!)}
-                                                        className="mt-1 min-h-11 text-sm font-medium underline underline-offset-4">
+                                                        className="mt-1 min-h-11 text-sm font-medium underline decoration-muted/60 underline-offset-4">
                                                         Change to {line.stock}
                                                     </button>
                                                 )}
@@ -254,14 +257,14 @@ function Cart() {
                                             <div className="flex items-center border border-stone">
                                                 <button type="button" aria-label="One fewer" disabled={busy || line.quantity <= 1}
                                                     onClick={() => changeQuantity(line, line.quantity - 1)}
-                                                    className="size-10 text-lg transition-colors hover:bg-sand disabled:text-muted/50 disabled:hover:bg-transparent">−</button>
+                                                    className="size-11 text-lg transition-colors hover:bg-sand disabled:text-muted/50 disabled:hover:bg-transparent">−</button>
                                                 <span className="w-8 text-center text-sm" aria-live="polite">{line.quantity}</span>
                                                 <button type="button" aria-label="One more" disabled={busy || line.quantity >= Math.min(MAX_PER_ITEM, line.stock ?? MAX_PER_ITEM)}
                                                     onClick={() => changeQuantity(line, line.quantity + 1)}
-                                                    className="size-10 text-lg transition-colors hover:bg-sand disabled:text-muted/50">+</button>
+                                                    className="size-11 text-lg transition-colors hover:bg-sand disabled:text-muted/50">+</button>
                                             </div>
                                             <button type="button" disabled={busy} onClick={() => removeLine(line)}
-                                                className="text-xs tracking-[0.14em] text-muted uppercase underline-offset-4 hover:text-ink hover:underline">
+                                                className={`text-muted ${capsLinkClass}`}>
                                                 Remove
                                             </button>
                                         </div>
@@ -304,7 +307,7 @@ function Cart() {
                         </dl>
                         {nudge && (
                             <p className="mt-4 bg-plum-soft px-3 py-2.5 text-sm text-plum">
-                                {nudge} <Link to="/shop" className="underline underline-offset-4">Add more</Link>
+                                {nudge} <Link to="/shop" className={linkClass}>Add more</Link>
                             </p>
                         )}
                         <p className="mt-4 border-t border-stone pt-4 text-xs leading-relaxed text-muted">
@@ -318,17 +321,28 @@ function Cart() {
                                 <p className="mt-3 text-center text-xs text-rust">Fix the items marked in red to continue.</p>
                             </>
                         ) : (
-                            <ButtonLink to="/checkout" className="mt-6 w-full">Checkout</ButtonLink>
+                            <div ref={checkoutButton} className="mt-6"><ButtonLink to="/checkout" className="w-full">Checkout</ButtonLink></div>
                         )}
                         {!getToken() && (
                             <p className="mt-3 text-center text-xs text-muted">Next, you'll log in with a code we email you.</p>
                         )}
-                        <p className="mt-4 text-center">
-                            <Link to="/shop" className="text-xs tracking-[0.14em] uppercase underline-offset-4 hover:underline">Continue shopping</Link>
+                        <p className="mt-2 text-center">
+                            <Link to="/shop" className={capsLinkClass}>Continue shopping</Link>
                         </p>
                     </aside>
                 </div>
             </Container>
+
+            {/* Phones: as on the product and payment pages, the next step stays in reach. */}
+            {!checkoutInView && !blocked && (
+                <div data-buy-bar className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-4 border-t border-stone bg-ivory px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden">
+                    <p className="shrink-0 leading-tight">
+                        {formatPrice(subtotal - (offer?.discount ?? 0))}
+                        <span className="block text-xs text-muted">{freeShipping ? "Free shipping" : "Plus shipping"}</span>
+                    </p>
+                    <ButtonLink to="/checkout" className="flex-1">Checkout</ButtonLink>
+                </div>
+            )}
         </>
     );
 }

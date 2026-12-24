@@ -7,6 +7,7 @@ import { formatPrice } from "../lib/format"
 import { sized } from "../lib/images"
 import { usePageTitle } from "../lib/usePageTitle"
 import { ButtonLink, Container, EmptyState, ErrorState, PageHeader, PageLoading } from "../components/ui"
+import { pageTopClass } from "../lib/styles"
 import { ChevronRight } from "../components/icons"
 import StatusBadge from "../components/StatusBadge"
 
@@ -45,7 +46,7 @@ function Orders() {
 
     return (
         <>
-            <Container className="max-w-4xl pt-12 sm:pt-16">
+            <Container width="order" className={pageTopClass}>
                 <PageHeader title="My orders" />
 
                 <ul className="space-y-4">

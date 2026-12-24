@@ -3,6 +3,7 @@ import type { Product } from "../lib/products"
 import { isSoldOut } from "../lib/products"
 import { formatPrice, percentOff } from "../lib/format"
 import { sized, srcSet } from "../lib/images"
+import { badgeClass } from "../lib/styles"
 import { Skeleton } from "./ui"
 
 const GRID = "grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 lg:grid-cols-3 lg:gap-x-8";
@@ -50,7 +51,7 @@ function ProductCard({ product, eager }: { product: Product; eager: boolean }) {
                         className="absolute inset-0 hidden size-full object-cover opacity-0 transition-opacity duration-500 group-hover:opacity-100 sm:block" />
                 )}
                 {(soldOut || off > 0) && (
-                    <span className={`absolute top-3 left-3 px-2.5 py-1 text-[10px] font-medium tracking-[0.16em] uppercase ${soldOut ? "bg-ink text-ivory" : "bg-ivory text-plum"}`}>
+                    <span className={`absolute top-3 left-3 ${badgeClass} ${soldOut ? "bg-ink text-ivory" : "bg-ivory text-plum"}`}>
                         {soldOut ? "Sold out" : `${off}% off`}
                     </span>
                 )}

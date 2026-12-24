@@ -4,8 +4,8 @@ import PolicyPage from "../../components/PolicyPage";
 
 function Refunds() {
     return (
-        <PolicyPage title="Cancellation & Refunds">
-            <h1>Cancellation &amp; Refunds</h1>
+        <PolicyPage title="Cancellation & refunds">
+            <h1>Cancellation &amp; refunds</h1>
             <p>Last updated: {business.policiesUpdated}</p>
 
             <section>

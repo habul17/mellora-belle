@@ -16,8 +16,8 @@ function Footer() {
                 </div>
 
                 <div>
-                    <h2 className={`${eyebrowClass} mb-4 font-sans`}>Help</h2>
-                    <ul className="space-y-2.5 text-sm">
+                    <h2 className={`${eyebrowClass} mb-2 font-sans`}>Help</h2>
+                    <ul className="text-sm [&_a]:inline-block [&_a]:py-2 sm:[&_a]:py-1.5">
                         {policyLinks.map((link) => (
                             <li key={link.to}>
                                 <Link to={link.to} className="transition-colors hover:text-plum">{link.label}</Link>
@@ -27,12 +27,12 @@ function Footer() {
                 </div>
 
                 <div>
-                    <h2 className={`${eyebrowClass} mb-4 font-sans`}>Get in touch</h2>
-                    <ul className="space-y-2.5 text-sm">
+                    <h2 className={`${eyebrowClass} mb-2 font-sans`}>Get in touch</h2>
+                    <ul className="text-sm [&_a]:inline-block [&_a]:py-2 sm:[&_a]:py-1.5">
                         <li><a href={`mailto:${business.email}`} className="break-all transition-colors hover:text-plum">{business.email}</a></li>
                         <li><a href={business.phoneHref} className="transition-colors hover:text-plum">{business.phone}</a></li>
                         <li><a href={business.instagram.url} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-plum">Instagram {business.instagram.handle}</a></li>
-                        <li className="text-muted">Payments secured by Razorpay</li>
+                        <li className="py-2 text-muted sm:py-1.5">Payments secured by Razorpay</li>
                     </ul>
                 </div>
             </div>

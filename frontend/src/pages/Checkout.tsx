@@ -21,7 +21,7 @@ import { addressDraft, paymentOpened } from "../lib/resume"
 import type { PaidOrder } from "../lib/resume"
 import { useInView } from "../lib/useInView"
 import { useProducts } from "../lib/useProducts"
-import { inputClass, linkClass } from "../lib/styles"
+import { capsLinkClass, inputClass, linkClass, pageTitleClass, pageTopClass, selectClass } from "../lib/styles"
 import { Button, ButtonLink, Container, EmptyState, ErrorState, Field, Notice, PageHeader, PageLoading, Spinner } from "../components/ui"
 import { MergeNotice } from "../components/MergeNotice"
 import { CheckIcon, LockIcon } from "../components/icons"
@@ -388,7 +388,7 @@ function Checkout() {
 
         return (
             <>
-                <Container className="pt-12 sm:pt-16">
+                <Container className={pageTopClass}>
                     <Steps current={2} />
                     <PageHeader title="Review and pay" />
 
@@ -449,7 +449,7 @@ function Checkout() {
 
     return (
         <>
-            <Container className="pt-12 sm:pt-16">
+            <Container className={pageTopClass}>
                 <Steps current={1} />
                 <PageHeader title="Shipping address" />
 
@@ -485,7 +485,7 @@ function Checkout() {
                                 value={address.city} onChange={(e) => update("city", e.target.value)} />
                         </Field>
                         <Field label="State" className="sm:col-span-2">
-                            <select className={inputClass} autoComplete="address-level1" required
+                            <select className={selectClass} autoComplete="address-level1" required
                                 value={address.state} onChange={(e) => update("state", e.target.value)}>
                                 <option value="">Choose your state</option>
                                 {/* An older order may have a state typed by hand: keep it selectable. */}
@@ -506,7 +506,7 @@ function Checkout() {
                             <Button type="submit" disabled={submitting} className="w-full sm:w-auto">
                                 {submitting ? "Working out your total…" : "Continue to payment"}
                             </Button>
-                            <p className="mt-4 text-sm"><Link to="/cart" className={linkClass}>Back to cart</Link></p>
+                            <p className="mt-2"><Link to="/cart" className={`text-muted ${capsLinkClass}`}>← Back to cart</Link></p>
                         </div>
                     </form>
 
@@ -568,7 +568,7 @@ function OrderSummary({ lines, sums: { subtotal, offer, shippingCost, total } }:
                             {line.image
                                 ? <img src={sized(line.image, 160)} alt="" className="aspect-[2/3] w-14 bg-stone object-cover" />
                                 : <div className="aspect-[2/3] w-14 bg-stone" />}
-                            <span className="absolute -top-2 -right-2 flex size-5 items-center justify-center rounded-full bg-muted text-[10px] text-ivory">
+                            <span className="absolute -top-2 -right-2 flex size-5 items-center justify-center rounded-full bg-plum text-[10px] font-medium text-ivory">
                                 {line.quantity}
                             </span>
                         </div>
@@ -610,11 +610,11 @@ function OrderSummary({ lines, sums: { subtotal, offer, shippingCost, total } }:
 
 function Confirmation({ order, state }: { order: PaidOrder; state: "checking" | "paid" | "refund-needed" | "unconfirmed" }) {
     return (
-        <Container className="flex flex-col items-center py-20 text-center sm:py-28">
+        <Container className="flex flex-col items-center py-16 text-center sm:py-24">
             {state === "checking" ? (
                 <>
                     <Spinner className="size-8" />
-                    <h1 className="mt-6 text-3xl sm:text-4xl">Confirming your payment</h1>
+                    <h1 className={`mt-6 ${pageTitleClass}`}>Confirming your payment</h1>
                     <p className="mt-3 text-muted">This takes a few seconds. Please don't close this page.</p>
                 </>
             ) : (
@@ -624,7 +624,7 @@ function Confirmation({ order, state }: { order: PaidOrder; state: "checking" | 
                             <span className="flex size-14 items-center justify-center rounded-full bg-olive-soft text-olive">
                                 <CheckIcon width={28} height={28} />
                             </span>
-                            <h1 className="mt-6 text-4xl sm:text-5xl">Thank you!</h1>
+                            <h1 className={`mt-6 ${pageTitleClass}`}>Thank you!</h1>
                             <p className="mt-3 max-w-md text-muted">
                                 Your order #{order.number} is confirmed. We've emailed you a receipt, and
                                 we'll email again when it ships.
@@ -634,7 +634,7 @@ function Confirmation({ order, state }: { order: PaidOrder; state: "checking" | 
 
                     {state === "refund-needed" && (
                         <>
-                            <h1 className="text-4xl">Sorry, this item sold out</h1>
+                            <h1 className={pageTitleClass}>Sorry, this item sold out</h1>
                             <p className="mt-3 max-w-md text-muted">
                                 Your payment arrived after your hold expired, and the item sold out
                                 in the meantime. Your full payment will be refunded to your original
@@ -645,7 +645,7 @@ function Confirmation({ order, state }: { order: PaidOrder; state: "checking" | 
 
                     {state === "unconfirmed" && (
                         <>
-                            <h1 className="text-4xl">Payment received</h1>
+                            <h1 className={pageTitleClass}>Payment received</h1>
                             <p className="mt-3 max-w-md text-muted">
                                 We're still confirming it with the bank. This can take a few
                                 minutes. Please don't pay again.

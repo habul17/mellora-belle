@@ -74,7 +74,7 @@ function AdminOffers() {
                                 <input type="number" inputMode="numeric" min={1} max={5000} value={amount} disabled={busy} style={{ width: "6rem" }}
                                     onChange={(e) => setAmounts((prev) => ({ ...prev, [offer.id]: e.target.value }))} />
                             </label>{" "}
-                            <button onClick={() => save(offer, offer.isActive)} disabled={busy || amount === String(offer.discount)}>Save amount</button>{" "}
+                            {amount !== String(offer.discount) && <button onClick={() => save(offer, offer.isActive)} disabled={busy}>Save amount</button>}{" "}
                             <button className={offer.isActive ? "" : "main"} onClick={() => save(offer, !offer.isActive)} disabled={busy}>{offer.isActive ? "Turn off" : "Turn on"}</button>
                             {message?.id === offer.id && <strong> {message.text}</strong>}
                         </p>

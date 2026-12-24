@@ -5,8 +5,8 @@ import PolicyPage from "../../components/PolicyPage";
 
 function Terms() {
     return (
-        <PolicyPage title="Terms & Conditions">
-            <h1>Terms &amp; Conditions</h1>
+        <PolicyPage title="Terms & conditions">
+            <h1>Terms &amp; conditions</h1>
             <p>Last updated: {business.policiesUpdated}</p>
 
             <section>
@@ -63,8 +63,8 @@ function Terms() {
             <section>
                 <h2>Shipping, cancellations and returns</h2>
                 <p>
-                    See our <Link to="/shipping">Shipping &amp; Delivery</Link> and{" "}
-                    <Link to="/refunds">Cancellation &amp; Refunds</Link> policies.
+                    See our <Link to="/shipping">Shipping &amp; delivery</Link> and{" "}
+                    <Link to="/refunds">Cancellation &amp; refunds</Link> policies.
                 </p>
             </section>
 

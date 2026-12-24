@@ -8,7 +8,7 @@ import type { Reel } from "../lib/reels"
 import { business } from "../lib/business"
 import { formatPrice } from "../lib/format"
 import { sized } from "../lib/images"
-import { eyebrowClass } from "../lib/styles"
+import { capsLinkClass, eyebrowClass, sectionTitleClass } from "../lib/styles"
 
 const COVER_WIDTHS = [240, 360, 480, 720];
 
@@ -62,10 +62,10 @@ export function ReelsSection() {
                 <div className="mb-10 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
                     <div>
                         <p className={eyebrowClass}>On Instagram</p>
-                        <h2 id="reels-title" className="mt-3 text-4xl sm:text-5xl">Shop our reels</h2>
+                        <h2 id="reels-title" className={`mt-3 ${sectionTitleClass}`}>Shop our reels</h2>
                     </div>
                     <a href={business.instagram.url} target="_blank" rel="noopener noreferrer"
-                        className="inline-flex shrink-0 items-center gap-2 border-b border-ink pb-0.5 text-[13px] tracking-[0.16em] uppercase transition-colors hover:border-plum hover:text-plum">
+                        className={`shrink-0 ${capsLinkClass}`}>
                         <InstagramIcon width={16} height={16} /> Follow {business.instagram.handle}
                     </a>
                 </div>
@@ -90,7 +90,7 @@ export function ReelsSection() {
                                         )}
                                         <span className="min-w-0">
                                             <span className="line-clamp-2 text-[13px] leading-tight font-medium">{reel.product.name}</span>
-                                            <span className="mt-0.5 block text-[12px] leading-tight text-ivory/85">{formatPrice(reel.product.basePrice)}</span>
+                                            <span className="mt-0.5 block text-xs leading-tight text-ivory/85">{formatPrice(reel.product.basePrice)}</span>
                                         </span>
                                     </span>
                                 )}
@@ -240,7 +240,7 @@ function ReelPlayer({ reels, index, onChange }: { reels: Reel[]; index: number |
                                         <span className="line-clamp-2 font-serif text-lg leading-tight">{reel.product.name}</span>
                                         <span className="mt-0.5 block text-sm">{formatPrice(reel.product.basePrice)}</span>
                                     </span>
-                                    <span className="flex shrink-0 items-center gap-1 text-[11px] font-medium tracking-[0.16em] uppercase">
+                                    <span className="flex shrink-0 items-center gap-1 text-[11px] font-medium tracking-[0.14em] uppercase">
                                         Shop <ChevronRight width={16} height={16} />
                                     </span>
                                 </Link>
@@ -262,7 +262,7 @@ function ReelPlayer({ reels, index, onChange }: { reels: Reel[]; index: number |
                     </div>
 
                     <a href={reel.instagramUrl} target="_blank" rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 border-b border-ivory/60 pb-0.5 text-[12px] tracking-[0.16em] uppercase transition-colors hover:border-gold hover:text-gold">
+                        className="inline-flex items-center gap-2 border-b border-ivory/60 pb-0.5 text-xs tracking-[0.14em] uppercase transition-colors hover:border-gold hover:text-gold">
                         <InstagramIcon width={16} height={16} /> View on Instagram
                     </a>
                 </div>

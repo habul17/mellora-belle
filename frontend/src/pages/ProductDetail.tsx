@@ -15,7 +15,7 @@ import { sized, srcSet } from "../lib/images"
 import { usePageTitle } from "../lib/usePageTitle"
 import { trackAddToCart, trackViewItem } from "../lib/analytics"
 import { business, returns, shipping } from "../lib/business"
-import { eyebrowClass, linkClass } from "../lib/styles"
+import { badgeClass, capsLinkClass, eyebrowClass, linkClass, pageTitleClass, sectionTitleClass } from "../lib/styles"
 import { Button, ButtonLink, Container, EmptyState, ErrorState, Notice, Skeleton, SlowHint } from "../components/ui"
 import { ChevronLeft, ChevronRight, CloseIcon, ShareIcon, ZoomIcon } from "../components/icons"
 import { CareList, DetailsTable, SizeChartTable } from "../components/ProductInfo"
@@ -143,11 +143,11 @@ function ProductDetail() {
     return (
         <>
             <ProductStructuredData product={product} />
-            <Container className="pt-6 sm:pt-10">
-                <nav className="mb-4 text-xs tracking-[0.14em] text-muted uppercase sm:mb-6" aria-label="Breadcrumb">
-                    <Link to="/shop" className="hover:text-ink">Shop</Link>
+            <Container className="pt-2 sm:pt-6">
+                <nav className="mb-1 flex items-center text-xs tracking-[0.14em] text-muted uppercase sm:mb-3" aria-label="Breadcrumb">
+                    <Link to="/shop" className={`shrink-0 ${capsLinkClass}`}>Shop</Link>
                     <span className="mx-2">/</span>
-                    <span className="text-ink">{product.name}</span>
+                    <span className="truncate text-ink">{product.name}</span>
                 </nav>
 
                 <div className="grid gap-3 sm:gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-14">
@@ -158,14 +158,14 @@ function ProductDetail() {
                             <p className={eyebrowClass}>{product.category?.name}</p>
                             <ShareButton key={product.id} name={product.name} slug={product.slug} />
                         </div>
-                        <h1 className="text-4xl leading-tight sm:text-5xl">{product.name}</h1>
+                        <h1 className={pageTitleClass}>{product.name}</h1>
 
                         <p className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xl">
                             {formatPrice(price)}
                             {off > 0 && (
                                 <>
                                     <span className="text-base text-muted line-through">{formatPrice(product.compareAtPrice!)}</span>
-                                    <span className="bg-plum-soft px-2 py-0.5 text-xs font-medium tracking-wide text-plum">Save {off}%</span>
+                                    <span className={`self-center bg-plum-soft text-plum ${badgeClass}`}>{off}% off</span>
                                 </>
                             )}
                         </p>
@@ -224,7 +224,7 @@ function ProductDetail() {
                         {message && (
                             <Notice tone={message.tone} className="mt-4">
                                 {message.text}
-                                {message.tone === "success" && <> <Link to="/cart" className="font-medium underline underline-offset-4">View cart</Link></>}
+                                {message.tone === "success" && <> <Link to="/cart" className={`font-medium ${linkClass}`}>View cart</Link></>}
                             </Notice>
                         )}
 
@@ -338,7 +338,7 @@ function GoesWellWith({ product, products }: { product: Product; products: Produ
     return (
         // Two by two on phones; one row of three on wide screens.
         <section className="mt-20 lg:[&_a:nth-child(4)]:hidden" aria-labelledby="goes-with">
-            <h2 id="goes-with" className="mb-8 text-3xl sm:text-4xl">You may also like</h2>
+            <h2 id="goes-with" className={`mb-8 ${sectionTitleClass}`}>You may also like</h2>
             <ProductGrid products={picks} eager={false} />
         </section>
     );
@@ -378,7 +378,7 @@ function SizeChartButton({ text, name, className = "" }: { text: string; name: s
 
     return (
         <>
-            <button type="button" onClick={() => dialog.current?.showModal()} className={`text-sm ${linkClass} ${className}`}>
+            <button type="button" onClick={() => dialog.current?.showModal()} className={`-mt-3 min-h-11 text-sm ${linkClass} ${className}`}>
                 Size chart
             </button>
             {/* A click on the dark backdrop lands on the dialog itself and closes it. */}
@@ -387,9 +387,9 @@ function SizeChartButton({ text, name, className = "" }: { text: string; name: s
                 className="m-auto w-[min(32rem,calc(100%-2rem))] bg-ivory p-0 text-ink backdrop:bg-ink/40">
                 <div className="p-6">
                     <div className="flex items-start justify-between gap-4">
-                        <h2 id="size-chart-title" className="text-3xl">Size chart</h2>
+                        <h2 id="size-chart-title" className="text-2xl">Size chart</h2>
                         <button type="button" onClick={() => dialog.current?.close()} aria-label="Close size chart"
-                            className="-mt-1 -mr-2 px-2 text-2xl leading-none text-muted hover:text-ink">×</button>
+                            className="-mt-2 -mr-3 flex size-11 items-center justify-center transition-colors hover:text-plum"><CloseIcon /></button>
                     </div>
                     <p className="mt-1 text-sm text-muted">{name}. Measurements in inches.</p>
                     <div className="mt-4"><SizeChartTable text={text} /></div>
@@ -402,12 +402,12 @@ function SizeChartButton({ text, name, className = "" }: { text: string; name: s
 
 function Details({ title, open, children }: { title: string; open?: boolean; children: ReactNode }) {
     return (
-        <details open={open} className="group py-4">
-            <summary className="flex cursor-pointer list-none items-center justify-between text-sm tracking-[0.14em] uppercase [&::-webkit-details-marker]:hidden">
+        <details open={open} className="group">
+            <summary className="flex cursor-pointer list-none items-center justify-between py-4 text-sm tracking-[0.14em] uppercase transition-colors hover:text-plum [&::-webkit-details-marker]:hidden">
                 {title}
                 <span aria-hidden="true" className="text-lg leading-none transition-transform group-open:rotate-45">+</span>
             </summary>
-            <div className="mt-3 text-sm leading-relaxed text-muted">{children}</div>
+            <div className="pb-5 text-sm leading-relaxed text-muted">{children}</div>
         </details>
     );
 }
@@ -531,8 +531,8 @@ function ZoomedPhoto({ src, alt }: { src: string; alt: string }) {
 
 function ProductSkeleton() {
     return (
-        <Container className="pt-6 sm:pt-10">
-            <Skeleton className="mb-4 h-4 w-40 sm:mb-6" />
+        <Container className="pt-2 sm:pt-6">
+            <Skeleton className="mt-3.5 mb-[1.125rem] h-4 w-40 sm:mb-[1.625rem]" />
             <div className="grid gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-14">
                 <Skeleton className="-mx-4 aspect-[4/5] sm:mx-0 sm:aspect-[2/3] lg:ml-[88px]" />
                 <div>

@@ -7,7 +7,7 @@ import { useProducts } from "../lib/useProducts"
 import { isSoldOut } from "../lib/products"
 import { matches } from "../lib/search"
 import { usePageTitle } from "../lib/usePageTitle"
-import { inputClass, linkClass } from "../lib/styles"
+import { inputClass, linkClass, pageTopClass, selectClass } from "../lib/styles"
 
 function ProductList() {
     usePageTitle("Shop all");
@@ -70,12 +70,12 @@ function ProductList() {
 
     return (
         <>
-            <Container className="pt-12 sm:pt-16">
+            <Container className={pageTopClass}>
                 <PageHeader eyebrow="Mellora Belle" title="Shop all">
                     <p>Designer kurthis and co-ord sets in bold floral prints.</p>
                 </PageHeader>
 
-                <div className="mb-10 flex flex-col gap-3 border-y border-stone py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="mb-8 flex flex-col gap-3 border-y border-stone py-4 sm:flex-row sm:items-center sm:justify-between">
                     <label className="relative block sm:w-72">
                         <span className="sr-only">Search products</span>
                         <SearchIcon className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" width={18} height={18} />
@@ -89,7 +89,7 @@ function ProductList() {
                         <label className="flex items-center gap-2 text-sm">
                             <span className="text-muted">Sort</span>
                             <select value={sortOrder} onChange={(e) => write({ sort: e.target.value })}
-                                className={`${inputClass} w-auto py-2`}>
+                                className={`${selectClass} w-auto`}>
                                 <option value="">Featured</option>
                                 <option value="price-asc">Price: low to high</option>
                                 <option value="price-desc">Price: high to low</option>
@@ -99,11 +99,11 @@ function ProductList() {
                 </div>
 
                 {categories.length > 1 && (
-                    <div className="-mt-4 mb-10 flex flex-wrap gap-2" role="group" aria-label="Category">
+                    <div className="-mt-2 mb-8 flex flex-wrap gap-2" role="group" aria-label="Category">
                         {[[null, "All"] as const, ...categories].map(([slug, name]) => (
                             <button key={slug ?? "all"} type="button" aria-pressed={slug === category}
                                 onClick={() => write({ category: slug ?? "" })}
-                                className={`border px-4 py-2 text-sm transition-colors ${slug === category ? "border-ink bg-ink text-ivory" : "border-stone bg-white hover:border-ink"}`}>
+                                className={`min-h-11 border px-4 text-sm transition-colors ${slug === category ? "border-ink bg-ink text-ivory" : "border-stone bg-white hover:border-ink"}`}>
                                 {name}
                             </button>
                         ))}
