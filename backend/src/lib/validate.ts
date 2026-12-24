@@ -53,7 +53,12 @@ export const forgotPasswordBody = z.object({
 
 export const resetPasswordBody = z.object({
     token: z.string({ error: "Invalid or expired token" }).min(1, "Invalid or expired token").max(200, "Invalid or expired token"),
-    newPassword: z.string({ error: "Choose a password of at least 8 characters" }).max(PASSWORD_INPUT_MAX, "Use at most 72 characters"),
+    newPassword: z.string({ error: "Choose a password of at least 12 characters" }).max(PASSWORD_INPUT_MAX, "Use at most 72 characters"),
+});
+
+export const twoFactorSetupBody = z.object({
+    password: z.string({ error: "Type your password" }).min(1, "Type your password").max(PASSWORD_INPUT_MAX, "That password isn't right"),
+    code: z.string({ error: "Type the 6-digit code from your app" }).trim().max(10, "Type the 6-digit code from your app").optional(),
 });
 
 export const twoFactorConfirmBody = z.object({
@@ -69,6 +74,10 @@ const quantity = z.number({ error: "Quantity must be a whole number" })
     .int("Quantity must be a whole number")
     .min(1, "Quantity must be at least 1")
     .max(MAX_PER_ITEM, `You can order up to ${MAX_PER_ITEM} of each item`);
+
+// The most pieces in one order. More than this is a shop buying stock, or
+// someone emptying the shelves.
+export const MAX_PER_ORDER = 20;
 
 export const addToCartBody = z.object({
     variantId: text("Choose a size", 64, "Variant not found"),

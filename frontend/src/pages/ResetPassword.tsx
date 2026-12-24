@@ -83,8 +83,8 @@ function ResetPassword() {
     return (
         <AccountShell title="Choose a new password">
             <form onSubmit={handleSubmit} className="space-y-5">
-                <Field label="New password" hint="At least 8 characters.">
-                    <input type="password" autoComplete="new-password" required minLength={8} className={inputClass}
+                <Field label="New password" hint="At least 12 characters. A few words together work well.">
+                    <input type="password" autoComplete="new-password" required minLength={12} className={inputClass}
                         value={password} onChange={(e) => setPassword(e.target.value)} />
                 </Field>
                 <Field label="Type it again">

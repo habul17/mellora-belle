@@ -6,10 +6,15 @@ import type { GuestCartItem } from "./guestCart"
 // (or "//evil.com", which browsers read as another site) must not turn our
 // login page into a link that forwards people somewhere else.
 export function safeRedirect(from: string | null) {
-    if (!from || !from.startsWith("/") || from.startsWith("//") || from.startsWith("/\\")) {
+    if (!from?.startsWith("/")) return "/";
+    try {
+        // Read the way the browser will read it: tabs and backslashes can turn
+        // what looks like a path into another site's address.
+        const url = new URL(from, window.location.origin);
+        return url.origin === window.location.origin && !url.pathname.startsWith("//") ? url.pathname + url.search + url.hash : "/";
+    } catch {
         return "/";
     }
-    return from;
 }
 
 // Used by both the customer and the admin login.

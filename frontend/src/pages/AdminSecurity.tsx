@@ -14,6 +14,8 @@ function AdminSecurity() {
     const [enabled, setEnabled] = useState<boolean | null>(null);
     const [setup, setSetup] = useState<Setup | null>(null);
     const [code, setCode] = useState("");
+    const [asking, setAsking] = useState(false);
+    const [password, setPassword] = useState("");
     const [message, setMessage] = useState("");
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
@@ -33,14 +35,17 @@ function AdminSecurity() {
     if (!token) return <Navigate to="/admin/login?from=/admin/security" replace />;
     if (error || enabled === null) return <AdminPage title="Security" error={error} loading />;
 
-    async function start() {
+    async function start(e: FormEvent) {
+        e.preventDefault();
         setBusy(true);
         setMessage("");
         try {
-            const data = await authFetch("/admin/2fa/setup", { method: "POST" });
+            const data = await authFetch("/admin/2fa/setup", { method: "POST", body: JSON.stringify({ password, code: code || undefined }) });
             if (data.qrCodeImage) {
                 setSetup(data);
                 setCode("");
+                setPassword("");
+                setAsking(false);
             } else {
                 setMessage(data.error ?? "Something went wrong");
             }
@@ -97,12 +102,36 @@ function AdminSecurity() {
                 </p>
             )}
 
-            {!setup && (
+            {!setup && !asking && (
                 <p>
-                    <button className={enabled ? "" : "main"} onClick={start} disabled={busy}>
+                    <button className={enabled ? "" : "main"} onClick={() => { setAsking(true); setCode(""); setMessage(""); }}>
                         {enabled ? "Move it to a new phone" : "Turn on two-factor login"}
                     </button>
                 </p>
+            )}
+
+            {asking && (
+                <form onSubmit={start}>
+                    <p>First, to be sure it's you:</p>
+                    <p>
+                        <label>Password{" "}
+                            <input type="password" autoComplete="current-password" required value={password}
+                                onChange={(e) => setPassword(e.target.value)} />
+                        </label>
+                    </p>
+                    {enabled && (
+                        <p>
+                            <label>Code from the app on your current phone{" "}
+                                <input inputMode="numeric" autoComplete="one-time-code" required value={code} style={{ width: "8rem" }}
+                                    onChange={(e) => setCode(onlyDigits(e.target.value, 6))} />
+                            </label>
+                        </p>
+                    )}
+                    <p>
+                        <button type="submit" className="main" disabled={busy || !password || (enabled && code.length !== 6)}>Continue</button>
+                        <button type="button" onClick={() => { setAsking(false); setPassword(""); setMessage(""); }} disabled={busy}>Cancel</button>
+                    </p>
+                </form>
             )}
 
             {setup && (

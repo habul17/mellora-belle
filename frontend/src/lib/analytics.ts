@@ -47,7 +47,13 @@ function loadScript(src: string) {
     document.head.appendChild(script);
 }
 
+// Google's and Meta's scripts can read the whole page they're on, address
+// included. The admin pages show customers' details and a reset link works like
+// a password, so neither script is ever loaded there.
+const isPrivate = () => /^\/(admin|reset-password)(\/|$)/i.test(window.location.pathname);
+
 export function initAnalytics() {
+    if (isPrivate()) return;
     safely(() => {
         if (GA_ID && !window.gtag) {
             window.dataLayer = window.dataLayer || [];
@@ -86,6 +92,13 @@ const gaItems = (items: TrackedItem[]) =>
 const total = (items: TrackedItem[]) => items.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
 export function trackPageView() {
+    if (isPrivate()) {
+        // Came here from the shop, with the scripts already running: start the
+        // page afresh without them.
+        if (window.gtag || window.fbq) window.location.reload();
+        return;
+    }
+    initAnalytics();
     safely(() => {
         window.gtag?.("event", "page_view", { page_location: window.location.href, page_title: document.title });
         window.fbq?.("track", "PageView");

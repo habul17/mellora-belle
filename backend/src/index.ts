@@ -19,6 +19,8 @@ import { OrderRequestError, requestCancellation, requestReturn, cancelOrder, dec
 import { normalizeEmail, isValidEmail, passwordProblem, findUserByEmail, startSession, refreshSession, endSession } from "./lib/auth.js"
 import { LoginCodeError, sendLoginCode, verifyLoginCode } from "./lib/loginCodes.js"
 import { authenticator } from "otplib"
+import { clearWrong, countWrong, passwordMatches, tellOwner, tooManyWrong, useCode } from "./lib/adminLogin.js"
+import { heldTooLong, holdUntil } from "./lib/holds.js"
 import QRCode from "qrcode"
 import { sendFailure, SHOP_DOWN } from "./lib/databaseDown.js"
 import { cached, writeEnded, writeStarted } from "./lib/catalogCache.js"
@@ -29,7 +31,7 @@ import { previewHtml } from "./lib/preview.js"
 import { ordersCsv } from "./lib/orderExport.js"
 import helmet from "helmet"
 import { checkEnv } from "./lib/env.js"
-import { readBody, twoFactorConfirmBody, loginBody, loginCodeBody, verifyLoginCodeBody, forgotPasswordBody, resetPasswordBody, addToCartBody, updateCartItemBody, stockBody, productBody, newProductBody, offerBody, addSizeBody, categoryBody, reelBody, checkoutBody, cancelRequestBody, returnRequestBody, declineBody, refundBody, orderStatusBody, razorpayWebhookBody, courierWebhookBody, MAX_PER_ITEM } from "./lib/validate.js"
+import { readBody, twoFactorSetupBody, twoFactorConfirmBody, loginBody, loginCodeBody, verifyLoginCodeBody, forgotPasswordBody, resetPasswordBody, addToCartBody, updateCartItemBody, stockBody, productBody, newProductBody, offerBody, addSizeBody, categoryBody, reelBody, checkoutBody, cancelRequestBody, returnRequestBody, declineBody, refundBody, orderStatusBody, razorpayWebhookBody, courierWebhookBody, MAX_PER_ITEM, MAX_PER_ORDER } from "./lib/validate.js"
 import { loginLimits, loginCodeLimits, verifyLoginCodeLimit, forgotPasswordLimits, resetPasswordLimit, refreshLimit, checkoutLimit, paymentLimit, orderRequestLimit } from "./lib/rateLimits.js"
 import { canUploadPhotos, photoUpload } from "./lib/photoUpload.js"
 import { sitemapXml } from "./lib/seo.js"
@@ -92,12 +94,21 @@ app.use(async (req, res, next) => {
 // Any request that can change something: the saved product list is out of
 // date afterwards, and there may be background work (a hold to expire, an
 // email to send).
+const NOT_THE_SHOP = /^\/(login|login-code|forgot-password|reset-password|auth|cart)(\/|$)/i;
+
 app.use((req, res, next) => {
     if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
+    if (NOT_THE_SHOP.test(req.path)) {
+        // Logging in or filling a cart changes nothing the shop shows. Counting
+        // it would let anyone empty the saved list, and wake the database.
+        res.once("close", () => { if (res.statusCode < 400) jobsSoon(); });
+        return next();
+    }
     writeStarted();
     res.once("close", () => {
         // Refused at the door (bots trying random addresses): nothing changed.
-        writeEnded(![401, 404].includes(res.statusCode));
+        const refused = [401, 403, 404, 429].includes(res.statusCode) || (res.statusCode === 400 && req.path.startsWith("/webhooks/"));
+        writeEnded(!refused);
         if (res.statusCode < 400) jobsSoon();
     });
     next();
@@ -131,40 +142,27 @@ app.post("/login", ...loginLimits, async (req, res) => {
     try {
         const user = await findUserByEmail(email);
 
-        if (!user || user.role !== "ADMIN" || !user.passwordHash) {
-            return res.status(401).json({ error: "Invalid email or password" })
-        }
+        const admin = user?.role === "ADMIN" ? user : null;
 
-        const passwordMatches = await bcrypt.compare(password, user.passwordHash);
-
-        if (!passwordMatches) {
+        if (!await passwordMatches(password, admin?.passwordHash) || !admin) {
             return res.status(401).json({ error: "Invalid email or password" });
         }
 
-        if (user.totpSecret) {
-            const totpCode = body.totpCode;
-
-            if (!totpCode) {
-                return res.status(401).json({
-                    error: "2FA code required"
-                })
+        if (admin.totpSecret) {
+            if (!body.totpCode) {
+                return res.status(401).json({ error: "2FA code required" });
             }
-
-            const isValidCode = authenticator.verify({
-                token: totpCode,
-                secret: user.totpSecret
-            })
-
-            if (!isValidCode) {
-                return res.status(401).json({
-                    error: "Invalid 2FA code"
-                })
+            if (tooManyWrong(admin.id)) {
+                return res.status(429).json({ error: "Too many wrong codes. Please wait 15 minutes and try again." });
             }
+            if (!useCode(admin.id, body.totpCode, admin.totpSecret)) {
+                countWrong(admin.id);
+                return res.status(401).json({ error: "Invalid 2FA code" });
+            }
+            clearWrong(admin.id);
         }
 
-
-
-        const accessToken = await startSession(res, user);
+        const accessToken = await startSession(res, admin);
         res.json({ accessToken });
     } catch (err) {
         sendFailure(res, err);
@@ -238,19 +236,15 @@ app.post("/forgot-password", ...forgotPasswordLimits, async (req, res) => {
 
         const resetLink = `${siteUrl()}/reset-password?token=${rawToken}`;
 
-        try {
-            await sendEmail(
-                user.email,
-                "Reset your Mellora Belle password",
-                `<p>Tap the button to choose a new password. It works for 15 minutes.</p>
-                ${emailButton(resetLink, "Reset password")}
-                <p>If you didn't ask for this, you can ignore this email.</p>`
-            );
-        } catch (err) {
-            // Logged, but answered exactly like success. An error only for
-            // emails that have an account would tell anyone which emails do.
-            reportError(err, "Password reset email failed");
-        }
+        // Not awaited, and a failure is only logged: taking longer or showing
+        // an error for the admin's email would tell anyone which one it is.
+        sendEmail(
+            user.email,
+            "Reset your Mellora Belle password",
+            `<p>Tap the button to choose a new password. It works for 15 minutes.</p>
+            ${emailButton(resetLink, "Reset password")}
+            <p>If you didn't ask for this, you can ignore this email.</p>`
+        ).catch((err) => reportError(err, "Password reset email failed"));
 
         res.json({ message: "If that email exists, a reset link has been sent" })
 
@@ -312,11 +306,28 @@ app.post("/admin/test-alert", requireAuth, requireAdmin, async (req, res) => {
 // Step 1 of 2: a new secret to scan. It isn't used for logging in until step 2
 // proves the phone has it, so a failed scan can't lock the admin out. Running
 // this again (a new phone) leaves the current authenticator working until then.
+// Asks for the password, and the current code if there is one: being logged in
+// isn't enough, or a borrowed laptop could move the codes to another phone.
 app.post("/admin/2fa/setup", requireAuth, requireAdmin, async (req, res) => {
+    const body = readBody(twoFactorSetupBody, req, res);
+    if (!body) return;
     const secret = authenticator.generateSecret();
     const userId = (req as any).user.userId;
 
     try {
+        const current = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+        if (tooManyWrong(userId)) {
+            return res.status(429).json({ error: "Too many wrong tries. Please wait 15 minutes and try again." });
+        }
+        if (!await passwordMatches(body.password, current.passwordHash)) {
+            countWrong(userId);
+            return res.status(400).json({ error: "That password isn't right." });
+        }
+        if (current.totpSecret && !useCode(userId, body.code ?? "", current.totpSecret)) {
+            countWrong(userId);
+            return res.status(400).json({ error: "That code didn't work. Each code works once, so wait for the next one in your app." });
+        }
+
         const user = await prisma.user.update({
             where: { id: userId },
             data: { totpPendingSecret: secret }
@@ -359,6 +370,7 @@ app.post("/admin/2fa/confirm", requireAuth, requireAdmin, async (req, res) => {
     }
 
     await audit(userId, "2fa.enabled", "User", userId);
+    tellOwner(user.email, "two-factor login was changed");
     res.json({ enabled: true });
 })
 
@@ -413,6 +425,9 @@ app.post("/reset-password", resetPasswordLimit, async (req, res) => {
         if (!reset) {
             return res.status(400).json({ error: "Invalid or expired token" });
         }
+
+        const owner = await prisma.user.findUnique({ where: { id: resetToken.userId }, select: { email: true } });
+        if (owner) tellOwner(owner.email, "password was changed");
 
         res.json({ message: "Password reset Successful " })
 
@@ -654,31 +669,39 @@ app.post("/cart/items", requireAuth, async (req, res) => {
             return res.status(404).json({ error: "Sorry, this item is no longer available" });
         }
 
-        const existingItem = await prisma.cartItem.findUnique({
-            where: { cartId_variantId: { cartId: cart.id, variantId } }
-        });
+        // Added only if the line is still as it was read, or several taps at the
+        // same moment could each pass the limits. Otherwise: read it again.
+        let cartItem = null;
+        for (let attempt = 0; !cartItem && attempt < 5; attempt++) {
+            const existingItem = await prisma.cartItem.findUnique({
+                where: { cartId_variantId: { cartId: cart.id, variantId } }
+            });
 
-        const newQuantity = (existingItem?.quantity ?? 0) + quantity;
+            const newQuantity = (existingItem?.quantity ?? 0) + quantity;
 
-        if (newQuantity > MAX_PER_ITEM) {
-            return res.status(400).json({ error: `You can order up to ${MAX_PER_ITEM} of each item` });
+            if (newQuantity > MAX_PER_ITEM) {
+                return res.status(400).json({ error: `You can order up to ${MAX_PER_ITEM} of each item` });
+            }
+
+            const available = variant.stockQuantity + ((await heldFor(userId)).get(variantId) ?? 0);
+            if (available < newQuantity) {
+                const inCart = existingItem?.quantity ?? 0;
+                return res.status(400).json({
+                    error: available <= 0 ? "Sorry, this size just sold out"
+                        : inCart >= available ? `We only have ${available} in this size, and ${available === 1 ? "it's" : "they're"} already in your cart.`
+                        : `Only ${available} left in this size`
+                })
+            }
+
+            if (existingItem) {
+                const { count } = await prisma.cartItem.updateMany({ where: { id: existingItem.id, quantity: existingItem.quantity }, data: { quantity: newQuantity } });
+                if (count > 0) cartItem = { ...existingItem, quantity: newQuantity };
+            } else {
+                const { count } = await prisma.cartItem.createMany({ data: [{ cartId: cart.id, variantId, quantity }], skipDuplicates: true });
+                if (count > 0) cartItem = await prisma.cartItem.findUnique({ where: { cartId_variantId: { cartId: cart.id, variantId } } });
+            }
         }
-
-        const available = variant.stockQuantity + ((await heldFor(userId)).get(variantId) ?? 0);
-        if (available < newQuantity) {
-            const inCart = existingItem?.quantity ?? 0;
-            return res.status(400).json({
-                error: available <= 0 ? "Sorry, this size just sold out"
-                    : inCart >= available ? `We only have ${available} in this size, and ${available === 1 ? "it's" : "they're"} already in your cart.`
-                    : `Only ${available} left in this size`
-            })
-        }
-
-        const cartItem = await prisma.cartItem.upsert({
-            where: { cartId_variantId: { cartId: cart.id, variantId } },
-            update: { quantity: { increment: quantity } },
-            create: { cartId: cart.id, variantId, quantity }
-        })
+        if (!cartItem) return res.status(409).json({ error: "Your cart was changing at the same moment. Please try again." });
 
         res.json({ cartItem });
 
@@ -787,8 +810,6 @@ app.delete("/cart/items/:id", requireAuth, async (req, res) => {
     }
 });
 
-const RESERVATION_MINUTES = Number(process.env.RESERVATION_MINUTES) || 15;
-const holdUntil = () => new Date(Date.now() + RESERVATION_MINUTES * 60 * 1000);
 // Opening a bank app and approving a payment can take this long. A hold with
 // less left is started again when they tap Pay.
 const TIME_TO_PAY_MS = 5 * 60 * 1000;
@@ -863,7 +884,11 @@ app.post("/checkout", requireAuth, checkoutLimit, async (req, res) => {
             const shippingChanged =
                 shippingCost(itemCount(existingOrder.items), String(pincode)) !== existingOrder.shippingCost;
 
-            if (contentsChanged || ((shippingChanged || discountChanged) && cartItems.length > 0)) {
+            // Renewed so often that there's no longer time to pay.
+            const renewed = holdUntil(existingOrder.createdAt);
+            const usedUp = renewed.getTime() - Date.now() < TIME_TO_PAY_MS;
+
+            if (contentsChanged || ((shippingChanged || discountChanged || usedUp) && cartItems.length > 0)) {
                 // The cart, the shipping or the offer changed after checkout started, so
                 // the reservation no longer matches what the customer expects
                 // to pay for. Give the stale stock back and build a fresh order below.
@@ -885,7 +910,7 @@ app.post("/checkout", requireAuth, checkoutLimit, async (req, res) => {
                     data: {
                         // The time starts again too, or they could reach the
                         // payment page with a minute left.
-                        reservedUntil: holdUntil(),
+                        reservedUntil: renewed,
                         fullName,
                         phone: String(phone),
                         addressLine1,
@@ -904,10 +929,24 @@ app.post("/checkout", requireAuth, checkoutLimit, async (req, res) => {
             return res.status(400).json({ error: "Your cart is empty" });
         }
 
+        if (itemCount(cartItems) > MAX_PER_ORDER) {
+            return res.status(400).json({ error: `One order can have up to ${MAX_PER_ORDER} pieces. For more, please contact us and we'll help.` });
+        }
+
+        if (await heldTooLong(userId)) {
+            return res.status(429).json({ error: "You've started several orders today without paying. Please try again tomorrow, or contact us and we'll help." });
+        }
+
         const offer = bestOffer(offerLines(cartItems), await activeOffers());
         const discount = offer?.discount ?? 0;
 
         const order = await prisma.$transaction(async (tx) => {
+            // One checkout at a time for each customer: a second at the same
+            // moment waits here, then finds the first one's order.
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`checkout:${userId}`}))`;
+            const already = await tx.order.findFirst({ where: { userId, status: "PENDING", reservedUntil: { gt: new Date() } }, select: { id: true } });
+            if (already) throw new Error("ALREADY_STARTED");
+
             const orderItems: { variantId: string; quantity: number; price: number }[] = [];
             let subtotal = 0;
 
@@ -958,6 +997,9 @@ app.post("/checkout", requireAuth, checkoutLimit, async (req, res) => {
         res.json({ order });
 
     } catch (err) {
+        if (err instanceof Error && err.message === "ALREADY_STARTED") {
+            return res.status(409).json({ error: "Your order is already being prepared. Please tap Continue once more." });
+        }
         if (err instanceof Error && err.message.startsWith("OUT_OF_STOCK:")) {
             return res.status(409).json({
                 error: `Sorry, ${err.message.replace("OUT_OF_STOCK:", "")} just went out of stock`
@@ -1000,7 +1042,12 @@ app.post("/orders/:id/payment", requireAuth, paymentLimit, async (req, res) => {
         if (reservedUntil.getTime() - Date.now() < TIME_TO_PAY_MS) {
             // Only while the hold is still good: once it has run out, the stock
             // may already be going back on sale.
-            const renewed = holdUntil();
+            const renewed = holdUntil(order.createdAt);
+            // Held as long as one order can be: a new checkout, rather than
+            // seconds to pay in.
+            if (renewed.getTime() - Date.now() < TIME_TO_PAY_MS) {
+                return res.status(400).json({ error: "Your reservation expired. Please checkout again", startAgain: true });
+            }
             const { count } = await prisma.order.updateMany({
                 where: { id, status: "PENDING", reservedUntil: { gt: new Date() } },
                 data: { reservedUntil: renewed }
@@ -1532,7 +1579,19 @@ app.post("/webhooks/razorpay", async (req, res) => {
     }
 });
 
+// Once after each start: whether req.ip, which the limits count by, is the
+// visitor's own address or one of the hosting's. Says so without any address.
+let hopsNoted = false;
+function noteHops(req: express.Request) {
+    const visitor = req.get("cf-connecting-ip");
+    if (hopsNoted || !visitor) return;
+    hopsNoted = true;
+    const hops = (req.get("x-forwarded-for") ?? "").split(",").map((hop) => hop.trim());
+    console.log(`Visitor address check: ${hops.length} forwarded hop(s), visitor is number ${hops.lastIndexOf(visitor) + 1}, req.ip is the visitor: ${req.ip === visitor}`);
+}
+
 app.get("/health", (req, res) => {
+    noteHops(req);
     res.json({
         status: "ok"
     })

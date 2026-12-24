@@ -18,6 +18,8 @@
     <link rel="preload" as="font" type="font/woff2" crossorigin href="./node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff2" />
     <!-- The same for the home page's first photo. Must match the first of HERO
          in src/pages/Home.tsx (its widths and sizes too), or it loads twice. -->
+    <!-- Changed this script? vercel.json allows it by its fingerprint (sha256-…),
+         which has to change with it. -->
     <script>
       if (location.pathname === "/") {
         var hero = document.createElement("link");
