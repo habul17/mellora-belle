@@ -14,6 +14,8 @@ type AdminProduct = { id: string; name: string; isActive: boolean; variants: Var
 function AdminStock() {
     const token = getToken();
     const [products, setProducts] = useState<AdminProduct[] | null>(null);
+    // Sold or being paid for, but still on the shelf.
+    const [setAside, setSetAside] = useState<Record<string, number>>({});
     const [error, setError] = useState<string | null>(null);
     const [editedStock, setEditedStock] = useState<Record<string, string>>({});
     const [rowMessages, setRowMessages] = useState<Record<string, string>>({});
@@ -25,8 +27,10 @@ function AdminStock() {
         // Every product, including ones switched off, which the shop hides.
         authFetch("/admin/products")
             .then((data) => {
-                if (data.products) setProducts(data.products);
-                else setError(data.error ?? "Could not load products");
+                if (data.products) {
+                    setProducts(data.products);
+                    setSetAside(data.setAside ?? {});
+                } else setError(data.error ?? "Could not load products");
             })
             .catch((err) => setError(failureMessage(err)));
     }, [token]);
@@ -35,6 +39,14 @@ function AdminStock() {
     if (error || !products) return <AdminPage title="Stock" error={error} loading />;
 
     const say = (id: string, text: string) => setRowMessages((prev) => ({ ...prev, [id]: text }));
+
+    const isEdited = (variant: Variant) => editedStock[variant.id] !== undefined && editedStock[variant.id] !== String(variant.stockQuantity);
+    const edited = products.flatMap((product) => product.variants).filter(isEdited);
+
+    // One after the other. Any that can't be saved say so and stay as typed.
+    async function saveAll(e: FormEvent) {
+        for (const variant of edited) await saveStock(e, variant);
+    }
 
     async function saveStock(e: FormEvent, variant: Variant) {
         e.preventDefault();
@@ -91,13 +103,14 @@ function AdminStock() {
                 </p>
             )}
 
+            <p>Type how many are left to sell. {Object.keys(setAside).length > 0 && "Leave out pieces set aside for orders: they're already taken off."}</p>
+
             <div className="grid items-start gap-x-4 md:grid-cols-2">
                 {products.map((product) => (
                     <section key={product.id}>
                         <h2>{product.name}</h2>
                         {!product.isActive && <p>Hidden from the shop</p>}
                         {bySize(product.variants).map((variant) => {
-                            const edited = editedStock[variant.id] !== undefined && editedStock[variant.id] !== String(variant.stockQuantity);
                             return (
                                 <form key={variant.id} onSubmit={(e) => saveStock(e, variant)} className="border-t border-stone py-2" data-variant={variant.id}>
                                     <div className="flex items-center gap-3">
@@ -106,6 +119,7 @@ function AdminStock() {
                                                 <strong>{variant.size}</strong>
                                                 {variant.stockQuantity <= LOW_STOCK && <span className="text-rust"> {variant.stockQuantity === 0 ? "Sold out" : "Low"}</span>}
                                                 <span className="block truncate text-xs text-muted">{variant.color} · SKU {variant.sku}</span>
+                                                {setAside[variant.id] && <span className="block text-xs text-plum">{setAside[variant.id]} more set aside for orders</span>}
                                             </span>
                                             <input type="number" inputMode="numeric" min={0} style={{ width: "5.5rem", margin: 0 }}
                                                 value={editedStock[variant.id] ?? String(variant.stockQuantity)}
@@ -115,7 +129,7 @@ function AdminStock() {
                                                     say(variant.id, "");
                                                 }} />
                                         </label>
-                                        <button type="submit" className={edited ? "main" : ""} style={{ margin: 0 }} disabled={busyId === variant.id || !edited}>Save</button>
+                                        <button type="submit" className={isEdited(variant) ? "main" : ""} style={{ margin: 0 }} disabled={busyId !== null || !isEdited(variant)}>Save</button>
                                     </div>
                                     {rowMessages[variant.id] && <p role="status"><strong>{rowMessages[variant.id]}</strong></p>}
                                 </form>
@@ -124,6 +138,12 @@ function AdminStock() {
                     </section>
                 ))}
             </div>
+
+            {edited.length > 1 && (
+                <form onSubmit={saveAll} className="savebar">
+                    <button type="submit" className="main" disabled={busyId !== null}>{busyId ? "Saving…" : `Save all ${edited.length} changes`}</button>
+                </form>
+            )}
         </AdminPage>
     );
 }

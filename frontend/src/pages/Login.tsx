@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import type { FormEvent } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
-import { API, failureMessage } from "../lib/api"
+import { API, failureMessage, sessionEnded } from "../lib/api"
 import { finishLogin, safeRedirect } from "../lib/account"
 import AccountShell from "../components/AccountShell"
 import { Button, Field, Notice } from "../components/ui"
@@ -18,7 +18,7 @@ function Login() {
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
     const from = searchParams.get("from");
-    const sessionExpired = searchParams.get("expired") === "1";
+    const sessionExpired = searchParams.get("expired") === "1" || sessionEnded();
     // Back from reading the email, to a page the phone has reloaded: carry on
     // at the code, which is still good.
     const [waiting] = useState(codeSentTo.read);

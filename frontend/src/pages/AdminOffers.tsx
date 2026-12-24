@@ -61,14 +61,17 @@ function AdminOffers() {
                 const busy = busyId === offer.id;
                 return (
                     <section key={offer.id} data-offer={offer.id}>
-                        <h2>{offer.name}: {offer.isActive ? "ON" : "off"}</h2>
+                        <h2>
+                            {offer.name}{" "}
+                            <span className={`ml-1 inline-block px-2 text-sm ${offer.isActive ? "bg-olive-soft text-olive" : "bg-sand text-muted"}`}>{offer.isActive ? "ON" : "OFF"}</span>
+                        </h2>
                         <p>
                             <label>₹ off{" "}
                                 <input type="number" inputMode="numeric" min={1} max={5000} value={amount} disabled={busy} style={{ width: "6rem" }}
                                     onChange={(e) => setAmounts((prev) => ({ ...prev, [offer.id]: e.target.value }))} />
                             </label>{" "}
                             <button onClick={() => save(offer, offer.isActive)} disabled={busy || amount === String(offer.discount)}>Save amount</button>{" "}
-                            <button onClick={() => save(offer, !offer.isActive)} disabled={busy}>{offer.isActive ? "Turn off" : "Turn on"}</button>
+                            <button className={offer.isActive ? "" : "main"} onClick={() => save(offer, !offer.isActive)} disabled={busy}>{offer.isActive ? "Turn off" : "Turn on"}</button>
                             {message?.id === offer.id && <strong> {message.text}</strong>}
                         </p>
                     </section>

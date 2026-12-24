@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useLayoutEffect, useRef } from "react"
 import type { ReactNode } from "react"
 import { Link, useParams } from "react-router-dom"
 import { addToGuestCart, getGuestCart, MAX_PER_ITEM } from "../lib/guestCart"
@@ -17,7 +17,7 @@ import { trackAddToCart, trackViewItem } from "../lib/analytics"
 import { business, returns, shipping } from "../lib/business"
 import { eyebrowClass, linkClass } from "../lib/styles"
 import { Button, ButtonLink, Container, EmptyState, ErrorState, Notice, Skeleton, SlowHint } from "../components/ui"
-import { ChevronLeft, ChevronRight } from "../components/icons"
+import { ChevronLeft, ChevronRight, CloseIcon, ShareIcon, ZoomIcon } from "../components/icons"
 import { CareList, DetailsTable, SizeChartTable } from "../components/ProductInfo"
 
 // "Only 2 left" shows at this stock level or below.
@@ -144,18 +144,21 @@ function ProductDetail() {
         <>
             <ProductStructuredData product={product} />
             <Container className="pt-6 sm:pt-10">
-                <nav className="mb-6 text-xs tracking-[0.14em] text-muted uppercase" aria-label="Breadcrumb">
+                <nav className="mb-4 text-xs tracking-[0.14em] text-muted uppercase sm:mb-6" aria-label="Breadcrumb">
                     <Link to="/shop" className="hover:text-ink">Shop</Link>
                     <span className="mx-2">/</span>
                     <span className="text-ink">{product.name}</span>
                 </nav>
 
-                <div className="grid gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-14">
+                <div className="grid gap-3 sm:gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-14">
                     <Gallery key={product.id} images={product.images} name={product.name} />
 
                     <div className="lg:sticky lg:top-28 lg:self-start">
-                        {product.category && <p className={eyebrowClass}>{product.category.name}</p>}
-                        <h1 className="mt-3 text-4xl leading-tight sm:text-5xl">{product.name}</h1>
+                        <div className="flex min-h-11 items-center justify-between gap-3">
+                            <p className={eyebrowClass}>{product.category?.name}</p>
+                            <ShareButton key={product.id} name={product.name} slug={product.slug} />
+                        </div>
+                        <h1 className="text-4xl leading-tight sm:text-5xl">{product.name}</h1>
 
                         <p className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xl">
                             {formatPrice(price)}
@@ -291,6 +294,37 @@ function ProductDetail() {
     );
 }
 
+// Opens the phone's own share sheet (WhatsApp first, for most customers).
+// Computers without one get the link copied instead.
+function ShareButton({ name, slug }: { name: string; slug: string }) {
+    const [note, setNote] = useState("");
+
+    async function share() {
+        // Without the ad or search tags this visitor may have come in with.
+        const url = `${window.location.origin}/products/${slug}`;
+        try {
+            if (navigator.share) await navigator.share({ title: name, url });
+            else {
+                await navigator.clipboard.writeText(url);
+                setNote("Link copied");
+            }
+        } catch (err) {
+            // They closed the share sheet: nothing to say.
+            if ((err as Error).name !== "AbortError") setNote("Couldn't share it");
+        }
+    }
+
+    return (
+        <div className="flex shrink-0 items-center gap-1">
+            <p role="status" className="text-xs text-muted">{note}</p>
+            <button type="button" onClick={share} aria-label={`Share ${name}`}
+                className="-mr-2 flex size-11 items-center justify-center transition-colors hover:text-plum">
+                <ShareIcon />
+            </button>
+        </div>
+    );
+}
+
 // Other pieces to look at, different categories first (a combo needs a mix).
 // Always the same order for the same product, so nothing jumps about.
 function GoesWellWith({ product, products }: { product: Product; products: Product[] }) {
@@ -382,6 +416,14 @@ function Details({ title, open, children }: { title: string; open?: boolean; chi
 function Gallery({ images, name }: { images: string[]; name: string }) {
     const [index, setIndex] = useState(0);
     const track = useRef<HTMLDivElement>(null);
+    const zoom = useRef<HTMLDialogElement>(null);
+    // Its large photo is only downloaded once someone asks for it.
+    const [zooming, setZooming] = useState(false);
+
+    function openZoom() {
+        setZooming(true);
+        zoom.current?.showModal();
+    }
 
     function show(i: number) {
         const el = track.current;
@@ -417,10 +459,24 @@ function Gallery({ images, name }: { images: string[]; name: string }) {
                     {images.map((src, i) => (
                         <img key={src} src={sized(src, 900)} srcSet={srcSet(src, [500, 700, 900, 1200, 1600])}
                             sizes="(min-width: 1024px) 50vw, 100vw" alt={`${name}, photo ${i + 1} of ${images.length}`}
+                            onClick={openZoom}
                             loading={i === 0 ? "eager" : "lazy"} fetchPriority={i === 0 ? "high" : "auto"}
-                            className="aspect-[2/3] w-full shrink-0 snap-center object-cover" />
+                            className="aspect-[4/5] w-full shrink-0 cursor-zoom-in snap-center object-cover object-[50%_20%] sm:aspect-[2/3]" />
                     ))}
                 </div>
+
+                <button type="button" onClick={openZoom} aria-label="See this photo larger"
+                    className="absolute top-3 right-3 flex size-11 items-center justify-center bg-ivory/85 transition-colors hover:bg-ivory">
+                    <ZoomIcon />
+                </button>
+                <dialog ref={zoom} aria-label={`${name}, large photo`} onClose={() => setZooming(false)}
+                    className="m-0 h-dvh max-h-none w-screen max-w-none bg-ivory p-0">
+                    {zooming && <ZoomedPhoto src={images[index]!} alt={`${name}, photo ${index + 1} of ${images.length}`} />}
+                    <button type="button" onClick={() => zoom.current?.close()} aria-label="Close the large photo"
+                        className="fixed top-3 right-3 flex size-11 items-center justify-center bg-ivory/90 hover:bg-ivory">
+                        <CloseIcon />
+                    </button>
+                </dialog>
 
                 {images.length > 1 && (
                     <>
@@ -444,12 +500,41 @@ function Gallery({ images, name }: { images: string[]; name: string }) {
     );
 }
 
+// The whole photo; a tap shows the print up close, around where they tapped,
+// to be moved about with a finger or the scroll bars. Another tap goes back.
+function ZoomedPhoto({ src, alt }: { src: string; alt: string }) {
+    const [close, setClose] = useState(false);
+    const box = useRef<HTMLDivElement>(null);
+    const at = useRef({ x: 0.5, y: 0.4 });
+
+    useLayoutEffect(() => {
+        const el = box.current;
+        if (!el || !close) return;
+        el.scrollTo(at.current.x * el.scrollWidth - el.clientWidth / 2, at.current.y * el.scrollHeight - el.clientHeight / 2);
+    }, [close]);
+
+    return (
+        <div ref={box} className={`size-full overflow-auto overscroll-contain ${close ? "" : "flex items-center justify-center"}`}>
+            <button type="button" aria-label={close ? "Show the whole photo" : "Look closer"}
+                className={close ? "block aspect-[2/3] w-[max(250vw,140vh)] cursor-zoom-out sm:w-[max(110vw,140vh)]" : "h-full max-w-full cursor-zoom-in"}
+                onClick={(e) => {
+                    const r = e.currentTarget.getBoundingClientRect();
+                    // From the keyboard there's no point tapped: the middle will do.
+                    if (e.detail > 0) at.current = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+                    setClose(!close);
+                }}>
+                <img src={sized(src, 1600)} alt={alt} className={close ? "size-full object-cover" : "h-full w-full object-contain"} />
+            </button>
+        </div>
+    );
+}
+
 function ProductSkeleton() {
     return (
         <Container className="pt-6 sm:pt-10">
-            <Skeleton className="mb-6 h-4 w-40" />
+            <Skeleton className="mb-4 h-4 w-40 sm:mb-6" />
             <div className="grid gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-14">
-                <Skeleton className="-mx-4 aspect-[2/3] sm:mx-0 lg:ml-[88px]" />
+                <Skeleton className="-mx-4 aspect-[4/5] sm:mx-0 sm:aspect-[2/3] lg:ml-[88px]" />
                 <div>
                     <Skeleton className="h-3 w-28" />
                     <Skeleton className="mt-4 h-10 w-4/5" />

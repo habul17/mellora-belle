@@ -37,6 +37,7 @@ import { audit } from "./lib/audit.js"
 import { checkShiprocketLogin, shiprocketEnabled } from "./lib/shiprocket.js"
 import { queueBooking, stopBooking, retryShipment, processShipmentsSoon, applyCourierUpdate, parseShiprocketTime, ShipmentActionError } from "./lib/shipments.js"
 import { ProductAdminError, createProduct, updateProduct, addSize, createCategory, listAdminProducts } from "./lib/productAdmin.js"
+import { heldFor, setAside } from "./lib/heldStock.js"
 import { listReels, listAdminReels, createReel, deleteReel } from "./lib/reels.js"
 import { siteOrigins, siteUrl } from "./lib/site.js"
 import { startMonitoring, monitoringOn, reportError, reportProblem, sendTestAlert } from "./lib/monitoring.js"
@@ -458,8 +459,8 @@ app.get("/products/:slug", async (req, res) => {
 
 // The Stock and Products pages list every product, including ones switched off.
 app.get("/admin/products", requireAuth, requireAdmin, async (req, res) => {
-    const [products, categories] = await listAdminProducts();
-    res.json({ products, categories, canUpload: canUploadPhotos() });
+    const [[products, categories], aside] = await Promise.all([listAdminProducts(), setAside()]);
+    res.json({ products, categories, canUpload: canUploadPhotos(), setAside: Object.fromEntries(aside) });
 })
 
 // Permission for the admin's browser to send one photo to Cloudinary.
@@ -663,8 +664,14 @@ app.post("/cart/items", requireAuth, async (req, res) => {
             return res.status(400).json({ error: `You can order up to ${MAX_PER_ITEM} of each item` });
         }
 
-        if (variant.stockQuantity < newQuantity) {
-            return res.status(400).json({ error: "Not enough stock" })
+        const available = variant.stockQuantity + ((await heldFor(userId)).get(variantId) ?? 0);
+        if (available < newQuantity) {
+            const inCart = existingItem?.quantity ?? 0;
+            return res.status(400).json({
+                error: available <= 0 ? "Sorry, this size just sold out"
+                    : inCart >= available ? `We only have ${available} in this size, and ${available === 1 ? "it's" : "they're"} already in your cart.`
+                    : `Only ${available} left in this size`
+            })
         }
 
         const cartItem = await prisma.cartItem.upsert({
@@ -693,14 +700,19 @@ app.get("/cart", requireAuth, async (req, res) => {
                         variant: {
                             include: { product: true }
                         }
-                    }
+                    },
+                    // Without this a changed line can jump to the end.
+                    orderBy: { id: "asc" }
                 }
             }
         });
 
-        if (!cart) {
+        if (!cart || cart.items.length === 0) {
             return res.json({ cart: { items: [] } });
         }
+
+        const held = await heldFor(userId);
+        for (const { variant } of cart.items) variant.stockQuantity += held.get(variant.id) ?? 0;
 
         res.json({ cart });
 
@@ -732,8 +744,9 @@ app.patch("/cart/items/:id", requireAuth, async (req, res) => {
 
         // Only more needs stock. Going down is always allowed, or a customer
         // whose size sold down below their quantity couldn't step it back.
-        if (variant && quantity > cartItem.quantity && variant.stockQuantity < quantity) {
-            return res.status(400).json({ error: `Only ${variant.stockQuantity} left in stock` });
+        if (variant && quantity > cartItem.quantity) {
+            const available = variant.stockQuantity + ((await heldFor(userId)).get(variant.id) ?? 0);
+            if (available < quantity) return res.status(400).json({ error: `Only ${available} left in stock` });
         }
 
         const updatedItem = await prisma.cartItem.update({

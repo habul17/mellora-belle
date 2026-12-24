@@ -99,6 +99,7 @@ export const RETURN_REASONS = ["Damaged or defective", "Wrong item or size sent"
 export function statusLabel(order: OrderView) {
     const ended = order.status === "CANCELLED" ? "Cancelled" : order.status === "RETURNED" ? "Returned" : null;
 
+    if (neverPaid(order)) return "Not placed";
     if (ended && order.refundedAt) return `${ended} – refunded`;
     if (order.replacementSentAt) return "Returned – replaced";
     // A return can still end in a replacement, so only a cancellation says
@@ -115,7 +116,12 @@ export function statusLabel(order: OrderView) {
 // An order the customer paid for that was cancelled by the payment code
 // because its items sold out first, rather than on request.
 export function soldOutBeforePayment(order: OrderView) {
-    return order.status === "CANCELLED" && !order.cancelledAt && !order.cancelRequestedAt;
+    return order.status === "CANCELLED" && !order.cancelledAt && !order.cancelRequestedAt && (order.refundNeeded || !!order.refundedAt);
+}
+
+// Never paid, so it was never placed: the hold on its items just ran out.
+export function neverPaid(order: OrderView) {
+    return order.status === "CANCELLED" && !order.paidAt && !order.refundNeeded && !order.refundedAt;
 }
 
 export function formatDateTime(iso: string) {

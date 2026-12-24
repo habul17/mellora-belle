@@ -58,3 +58,9 @@ export const SoundOnIcon = (p: SVGProps<SVGSVGElement>) => (
 export const SoundOffIcon = (p: SVGProps<SVGSVGElement>) => (
     <Icon {...p}><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" /><path d="m16 9.5 5 5M21 9.5l-5 5" /></Icon>
 );
+export const ShareIcon = (p: SVGProps<SVGSVGElement>) => (
+    <Icon {...p}><path d="M12 15V4M8 7.5 12 3.5l4 4" /><path d="M6 11.5v8h12v-8" /></Icon>
+);
+export const ZoomIcon = (p: SVGProps<SVGSVGElement>) => (
+    <Icon {...p}><circle cx="11" cy="11" r="6" /><path d="m20 20-4.5-4.5M11 8.5v5M8.5 11h5" /></Icon>
+);

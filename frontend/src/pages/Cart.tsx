@@ -51,7 +51,7 @@ const LOAD_FAILED = "We couldn't load your cart. Check your connection and try a
 
 function stockProblem(stock: number, quantity: number) {
     if (stock <= 0) return "Sold out in this size. Please remove it.";
-    if (stock < quantity) return `Only ${stock} left. Please lower the quantity.`;
+    if (stock < quantity) return `Only ${stock} left in this size.`;
     return null;
 }
 
@@ -231,6 +231,12 @@ function Cart() {
                                                 <p className="mt-1 text-sm text-muted">Size {line.size} · {line.color}</p>
                                                 <p className="mt-1 text-sm text-muted">{formatPrice(line.price)} each</p>
                                                 {line.problem && <p className="mt-2 text-sm text-rust">{line.problem}</p>}
+                                                {line.problem && line.stock !== null && line.stock > 0 && line.stock < line.quantity && (
+                                                    <button type="button" disabled={busy} onClick={() => changeQuantity(line, line.stock!)}
+                                                        className="mt-1 min-h-11 text-sm font-medium underline underline-offset-4">
+                                                        Change to {line.stock}
+                                                    </button>
+                                                )}
                                             </div>
                                             <p className="shrink-0 text-sm">{formatPrice(line.price * line.quantity)}</p>
                                         </div>

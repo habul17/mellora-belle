@@ -29,6 +29,29 @@ const DONE_NOTICE: Partial<Record<OrderStatus, string>> = {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+// Tabs with work to do show whoever has waited longest first; the rest, and
+// All, are newest first, as they come.
+const OLDEST_FIRST = ["requests", "to-pack", "to-ship", "refund"];
+const placed = (order: AdminOrderView) => Date.parse(order.paidAt ?? order.createdAt);
+
+// The customer reads "refund in progress"; here it's still to be done.
+const adminLabel = (order: AdminOrderView) => (order.refundNeeded ? `${order.status === "RETURNED" ? "Returned" : "Cancelled"}, refund needed` : statusLabel(order));
+
+// Customers are told we dispatch within 1-2 working days. Null until it's
+// been two days.
+function waiting(order: AdminOrderView) {
+    if (order.status !== "PAID" && order.status !== "PACKED") return null;
+    const days = Math.floor((Date.now() - placed(order)) / DAY_MS);
+    return days >= 2 ? `Waiting ${days} days` : null;
+}
+
+function addressText({ address: a, customerEmail }: AdminOrderView) {
+    return [a.fullName, a.addressLine1, a.addressLine2, `${a.city}, ${a.state} ${a.pincode}`, `Phone: ${a.phone}`, customerEmail].filter(Boolean).join("\n");
+}
+
+const whatsApp = (order: AdminOrderView) =>
+    `https://wa.me/91${order.address.phone}?text=${encodeURIComponent(`Hi ${order.address.fullName.split(" ")[0]}, this is Mellora Belle about your order #${order.number}. `)}`;
+
 // Orders paid in the last `days` days, and what they brought in after refunds.
 function sales(orders: AdminOrderView[], days: number) {
     const recent = orders.filter((o) => o.paidAt && Date.now() - Date.parse(o.paidAt) < days * DAY_MS);
@@ -149,6 +172,7 @@ function AdminOrders() {
     const [notice, setNotice] = useState("");
     const [busyId, setBusyId] = useState<string | null>(null);
     const [search, setSearch] = useState("");
+    const [copied, setCopied] = useState<string | null>(null);
     const loadedAt = useRef(0);
 
     useEffect(() => {
@@ -292,8 +316,18 @@ function AdminOrders() {
 
     function markRefunded(order: AdminOrderView) {
         const form = refundFormFor(order);
+        if (!window.confirm(`Have you already refunded ₹${form.amount} in Razorpay? The customer is emailed now. This page doesn't send the money.`)) return;
         act(order, "refund", { method: "POST", body: JSON.stringify({ amount: Number(form.amount), reference: form.reference }) },
             "marked refunded, and the customer is being emailed.");
+    }
+
+    async function copyAddress(order: AdminOrderView) {
+        try {
+            await navigator.clipboard.writeText(addressText(order));
+            setCopied(order.id);
+        } catch {
+            setErrors((prev) => ({ ...prev, [order.id]: "Couldn't copy it. Press and hold the address to copy it." }));
+        }
     }
 
     async function downloadOrders() {
@@ -307,6 +341,7 @@ function AdminOrders() {
 
     const current = VIEWS.find((v) => v.key === view) ?? VIEWS[0]!;
     const visible = orders.filter((o) => current.matches(o) && (view !== "all" || found(o, search)));
+    if (OLDEST_FIRST.includes(view)) visible.sort((a, b) => placed(a) - placed(b));
     // Empty tabs only get in the way. The one being looked at stays.
     const tabs = VIEWS.map((v) => ({ ...v, count: orders.filter(v.matches).length }))
         .filter((v) => v.count > 0 || v.key === view || v.key === "to-pack" || v.key === "all");
@@ -318,9 +353,9 @@ function AdminOrders() {
                 Visitor numbers are in Google Analytics.
             </p>
 
-            <nav>
+            <nav aria-label="Orders by step">
                 {tabs.map((v) => (
-                    <button key={v.key} onClick={() => setView(v.key)} disabled={v.key === view}>
+                    <button key={v.key} onClick={() => setView(v.key)} aria-pressed={v.key === view}>
                         {v.label} ({v.count})
                     </button>
                 ))}
@@ -345,7 +380,10 @@ function AdminOrders() {
 
                 return (
                     <section key={order.id}>
-                        <h2>Order #{order.number} — {statusLabel(order)}</h2>
+                        <h2>
+                            Order #{order.number} — {adminLabel(order)}
+                            {waiting(order) && <span className="ml-2 inline-block bg-rust-soft px-2 text-sm text-rust">{waiting(order)}</span>}
+                        </h2>
                         <p>
                             Paid {order.paidAt ? formatDateTime(order.paidAt) : "-"} · <strong>{formatPrice(order.totalAmount)}</strong>
                             {" "}({formatPrice(order.subtotal)}{order.discount > 0 && ` − ${formatPrice(order.discount)} offer`}{order.shippingCost > 0 ? ` + ${formatPrice(order.shippingCost)} shipping` : ", free shipping"})
@@ -370,6 +408,10 @@ function AdminOrders() {
                             {order.address.addressLine1}
                             {order.address.addressLine2 && `, ${order.address.addressLine2}`},{" "}
                             {order.address.city}, {order.address.state} {order.address.pincode}
+                        </p>
+                        <p className="flex flex-wrap gap-x-6">
+                            <a href={whatsApp(order)} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center">WhatsApp them</a>
+                            <button className="quiet" onClick={() => copyAddress(order)}>{copied === order.id ? "Copied" : "Copy address"}</button>
                         </p>
 
                         {order.courierName && (
@@ -397,7 +439,7 @@ function AdminOrders() {
                                     </p>
                                 )}
                                 <p>
-                                    <input placeholder="Why not? (emailed to the customer)" value={declineNotes[order.id] ?? ""} maxLength={500}
+                                    <input placeholder="Why not? (emailed to the customer)" aria-label="Why not? (emailed to the customer)" className="w-full sm:w-96" value={declineNotes[order.id] ?? ""} maxLength={500}
                                         onChange={(e) => setDeclineNotes((prev) => ({ ...prev, [order.id]: e.target.value }))} />
                                     <button disabled={busy} onClick={() => decline(order)}>Decline</button>
                                 </p>
@@ -407,6 +449,7 @@ function AdminOrders() {
                         {order.status === "PAID" && (
                             <>
                                 {cancelWindow(order) && <p>The customer can cancel until {cancelWindow(order)}, so it's best to pack after that.</p>}
+                                {shiprocket && <p>Packing it books the courier with Shiprocket.</p>}
                                 <button className={cancelWindow(order) ? "" : "main"} disabled={busy} onClick={() => moveTo(order, "PACKED")}>Mark as packed</button>
                             </>
                         )}
@@ -416,11 +459,11 @@ function AdminOrders() {
                                 {order.shipment?.status === "BOOKED" && (
                                     <p>Only if the courier has collected it and the order hasn't moved by itself:</p>
                                 )}
-                                <input placeholder="Courier (e.g. Delhivery)" value={form.courierName}
+                                <input placeholder="Courier (e.g. Delhivery)" aria-label="Courier" value={form.courierName}
                                     onChange={(e) => updateShipForm(order, "courierName", e.target.value)} />
-                                <input placeholder="Tracking number" value={form.trackingNumber}
+                                <input placeholder="Tracking number" aria-label="Tracking number" value={form.trackingNumber}
                                     onChange={(e) => updateShipForm(order, "trackingNumber", e.target.value)} />
-                                <input placeholder="Tracking link (optional)" value={form.trackingUrl}
+                                <input placeholder="Tracking link (optional)" aria-label="Tracking link (optional)" type="url" value={form.trackingUrl}
                                     onChange={(e) => updateShipForm(order, "trackingUrl", e.target.value)} />
                                 <button disabled={busy} onClick={() => moveTo(order, "SHIPPED")}>
                                     Mark as shipped and email the customer
@@ -429,7 +472,7 @@ function AdminOrders() {
                         )}
 
                         {(order.status === "PAID" || order.status === "PACKED") && (
-                            <p><button disabled={busy} onClick={() => cancel(order)}>Cancel order</button></p>
+                            <p><button className="quiet" disabled={busy} onClick={() => cancel(order)}>Cancel order</button></p>
                         )}
 
                         {order.status === "SHIPPED" && (
@@ -443,16 +486,17 @@ function AdminOrders() {
                         {order.refundNeeded && (
                             <div>
                                 <p>
-                                    <strong>Refund needed.</strong> In the Razorpay dashboard, open Payments, find
-                                    payment {order.razorpayPaymentId} and click Refund. Then record it here:
+                                    <strong>Refund needed.</strong> In the <a href="https://dashboard.razorpay.com/" target="_blank" rel="noreferrer">Razorpay
+                                    dashboard</a>, open Payments, find payment <span className="break-all">{order.razorpayPaymentId}</span> and
+                                    click Refund. Then record it here:
                                 </p>
                                 <p>
-                                    <label>
-                                        Amount refunded (₹)
+                                    <label className="block">
+                                        Amount refunded (₹)<br />
                                         <input type="number" inputMode="numeric" min={1} max={order.totalAmount} value={refund.amount}
                                             onChange={(e) => updateRefundForm(order, "amount", e.target.value)} />
                                     </label>
-                                    <input placeholder="Razorpay refund ID (optional, rfnd_...)" value={refund.reference} maxLength={100}
+                                    <input placeholder="Razorpay refund ID (optional)" aria-label="Razorpay refund ID (optional)" className="w-full sm:w-80" value={refund.reference} maxLength={100}
                                         onChange={(e) => updateRefundForm(order, "reference", e.target.value)} />
                                     <button className="main" disabled={busy} onClick={() => markRefunded(order)}>Mark as refunded and email the customer</button>
                                 </p>

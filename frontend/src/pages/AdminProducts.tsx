@@ -1,10 +1,11 @@
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import type { ChangeEvent } from "react"
 import { Link, Navigate } from "react-router-dom"
 import AdminPage from "../components/AdminPage"
 import { authFetch, failureMessage, getToken } from "../lib/api"
 import { formatPrice } from "../lib/format"
 import { sized } from "../lib/images"
+import { productForm } from "../lib/resume"
 import { uploadPhoto } from "../lib/uploadPhoto"
 import { bySize } from "../lib/products"
 import type { Variant } from "../lib/products"
@@ -69,6 +70,11 @@ function draftOf(product: AdminProduct): Draft {
         stock: {},
     };
 }
+
+// A new product that's like one already sold: the parts that are usually the
+// same are filled in, and what must be its own is left empty.
+const copyOf = (product: AdminProduct): Draft =>
+    ({ ...draftOf(product), name: "", description: "", color: "", images: "", isActive: false });
 
 const emptyDraft = (categoryId: string): Draft => ({
     name: "", description: "", details: "", sizeChart: "", care: "", basePrice: "", compareAtPrice: "", weight: "", color: "",
@@ -243,6 +249,10 @@ function ProductForm({ draft, setDraft, categories, addCategory, isNew, canUploa
                     {photos.map((url, i) => (
                         <div key={`${i}-${url}`} className="w-24 text-center text-sm">
                             <img src={sized(url, 200)} alt={`Photo ${i + 1} (link not working)`} className="aspect-[2/3] w-full border border-stone bg-sand object-cover" />
+                            {i > 1 && (
+                                <button type="button" aria-label={`Move photo ${i + 1} earlier`} style={{ margin: "4px 0 0", padding: 0, width: "100%" }}
+                                    onClick={() => setPhotos(photos.map((p, j) => (j === i - 1 ? url : j === i ? photos[i - 1]! : p)))}>← Earlier</button>
+                            )}
                             {i === 0 ? <span className="block py-1.5 font-medium">Main photo</span> : (
                                 <button type="button" style={{ margin: "4px 0 0", padding: 0, width: "100%" }}
                                     onClick={() => setPhotos([url, ...photos.filter((_, j) => j !== i)])}>Make main</button>
@@ -285,12 +295,14 @@ function AdminProducts() {
     const [products, setProducts] = useState<AdminProduct[] | null>(null);
     const [categories, setCategories] = useState<Category[]>([]);
     const [error, setError] = useState<string | null>(null);
+    // The card to bring back into view after its form opens or closes.
+    const goTo = useRef<string | null>(null);
     const [editingId, setEditingId] = useState<string | null>(null);
     const [draft, setDraft] = useState<Draft | null>(null);
     // The form as it was opened, to know whether anything would be lost.
     const [opened, setOpened] = useState<Draft | null>(null);
     const unsaved = draft !== null && JSON.stringify(draft) !== JSON.stringify(opened);
-    const [message, setMessage] = useState<{ id: string; text: string } | null>(null);
+    const [message, setMessage] = useState<{ id: string; text: string; atTop?: boolean } | null>(null);
     const [saving, setBusy] = useState(false);
     const [canUpload, setCanUpload] = useState(false);
     const [uploading, setUploading] = useState<string | null>(null);
@@ -306,10 +318,32 @@ function AdminProducts() {
                     setProducts(data.products);
                     setCategories(data.categories ?? []);
                     setCanUpload(data.canUpload === true);
+                    // A form left unsaved, by a reload or by going to another page.
+                    const left = productForm.read();
+                    if (left && (left.id === "new" || data.products.some((p: AdminProduct) => p.id === left.id))) {
+                        setEditingId(left.id);
+                        setDraft(left.draft as Draft);
+                        setOpened(left.opened as Draft);
+                        setMessage({ id: left.id, text: "Here's what you hadn't saved yet.", atTop: true });
+                        goTo.current = left.id;
+                    }
                 } else setError(data.error ?? "Could not load products");
             })
             .catch((err) => setError(failureMessage(err)));
     }, [token]);
+
+    useEffect(() => {
+        // Not before the list is there: that's when a form left open comes back.
+        if (!products) return;
+        if (unsaved && editingId) productForm.save({ id: editingId, draft: draft!, opened: opened! });
+        else productForm.clear();
+    }, [products, unsaved, editingId, draft, opened]);
+
+    useEffect(() => {
+        if (!products || goTo.current === null) return;
+        document.getElementById(`product-${goTo.current}`)?.scrollIntoView({ block: "start" });
+        goTo.current = null;
+    }, [products, editingId]);
 
     // Closing the tab or reloading asks first while the form has changes.
     useEffect(() => {
@@ -329,6 +363,7 @@ function AdminProducts() {
         setEditingId(id);
         setDraft(next);
         setOpened(next);
+        goTo.current = id;
         setMessage(null);
         setNewSize({ size: "", stock: "" });
     }
@@ -370,6 +405,7 @@ function AdminProducts() {
         send(product.id, `/admin/products/${product.id}`, "PATCH", bodyOf(draft), (data) => {
             replace(data.product);
             close();
+            goTo.current = product.id;
             setMessage({ id: product.id, text: "Saved" });
         });
     }
@@ -381,8 +417,22 @@ function AdminProducts() {
         send("new", "/admin/products", "POST", { ...bodyOf(draft), sizes }, (data) => {
             replace(data.product);
             close();
-            setMessage({ id: data.product.id, text: data.product.isActive ? "Added, and on sale now" : "Added. Tick \"On sale\" when it's ready to sell." });
+            goTo.current = data.product.id;
+            setMessage({ id: data.product.id, text: data.product.isActive ? "Added, and on sale now" : "Added. Tap \"Put on sale\" when it's ready." });
         });
+    }
+
+    // Everything else is sent as it is.
+    function setOnSale(product: AdminProduct, isActive: boolean) {
+        send(product.id, `/admin/products/${product.id}`, "PATCH", { ...bodyOf(draftOf(product)), isActive }, (data) => {
+            replace(data.product);
+            setMessage({ id: product.id, text: isActive ? "On sale now" : "Hidden from the shop" });
+        });
+    }
+
+    function copy(product: AdminProduct) {
+        open("new", copyOf(product));
+        if (goTo.current === "new") setMessage({ id: "new", text: `Copied from ${product.name}. Check every line, above all the colour in the details.`, atTop: true });
     }
 
     function addSize(product: AdminProduct) {
@@ -405,17 +455,42 @@ function AdminProducts() {
         }
     }
 
-    const note = (id: string) => message?.id === id && <strong> {message.text}</strong>;
+    const note = (id: string) => message?.id === id && !message.atTop && <strong role="status"> {message.text}</strong>;
+    const topNote = (id: string) => message?.id === id && message.atTop && <p role="status" className="bg-sand px-3 py-2">{message.text}</p>;
 
     return (
         <AdminPage title="Products">
             <p>Changes show in the shop straight away. Stock is set on the Stock page.</p>
 
+            <section id="product-new" className="scroll-mt-20">
+                <h2>Add a product</h2>
+                {editingId === "new" && draft ? (
+                    <>
+                        {topNote("new")}
+                        <ProductForm draft={draft} setDraft={(update) => setDraft((prev) => prev && update(prev))} categories={categories} addCategory={addCategory} isNew
+                            canUpload={canUpload} uploading={uploading} setUploading={setUploading} />
+                        <div className="savebar">
+                            <button className="main" onClick={saveNew} disabled={busy}>Add product</button>
+                            <button onClick={cancel} disabled={busy}>Cancel</button>
+                            {note("new")}
+                        </div>
+                    </>
+                ) : (
+                    <p>
+                        {!canUpload && "Upload the photos to Cloudinary first, then copy each photo's link. "}
+                        <button onClick={() => open("new", emptyDraft(categories[0]?.id ?? ""))} disabled={busy || categories.length === 0}>New product</button>
+                    </p>
+                )}
+            </section>
+
             {products.map((product) => {
                 const missing = SIZES.filter((size) => !product.variants.some((v) => v.size === size));
                 return (
-                    <section key={product.id}>
+                    <section key={product.id} id={`product-${product.id}`} className="scroll-mt-20">
                         <h2>{product.name}</h2>
+                        {editingId !== product.id && (product.images[0]
+                            ? <img src={sized(product.images[0], 160)} alt="" loading="lazy" className="float-right ml-3 aspect-[2/3] w-16 bg-sand object-cover" />
+                            : <strong className="text-rust">No photos yet</strong>)}
                         <p>
                             {product.isActive ? <>On sale · <Link to={`/products/${product.slug}`}>view in shop</Link></> : "Hidden from the shop"}
                             {" · "}{formatPrice(product.basePrice)}
@@ -425,13 +500,14 @@ function AdminProducts() {
                         </p>
                         {editingId === product.id && draft ? (
                             <>
+                                {topNote(product.id)}
                                 <ProductForm draft={draft} setDraft={(update) => setDraft((prev) => prev && update(prev))} categories={categories} addCategory={addCategory} isNew={false}
                                     canUpload={canUpload} uploading={uploading} setUploading={setUploading} />
-                                <p>
+                                <div className="savebar">
                                     <button className="main" onClick={() => saveEdit(product)} disabled={busy}>Save changes</button>
                                     <button onClick={cancel} disabled={busy}>Cancel</button>
                                     {note(product.id)}
-                                </p>
+                                </div>
                                 {missing.length > 0 && (
                                     <p>
                                         Add a size:{" "}
@@ -448,32 +524,14 @@ function AdminProducts() {
                         ) : (
                             <p>
                                 <button onClick={() => open(product.id, draftOf(product))} disabled={busy}>Edit</button>
+                                <button onClick={() => setOnSale(product, !product.isActive)} disabled={busy}>{product.isActive ? "Hide" : "Put on sale"}</button>
+                                <button onClick={() => copy(product)} disabled={busy}>Copy to a new product</button>
                                 {note(product.id)}
                             </p>
                         )}
                     </section>
                 );
             })}
-
-            <section>
-                <h2>Add a product</h2>
-                {editingId === "new" && draft ? (
-                    <>
-                        <ProductForm draft={draft} setDraft={(update) => setDraft((prev) => prev && update(prev))} categories={categories} addCategory={addCategory} isNew
-                            canUpload={canUpload} uploading={uploading} setUploading={setUploading} />
-                        <p>
-                            <button className="main" onClick={saveNew} disabled={busy}>Add product</button>
-                            <button onClick={cancel} disabled={busy}>Cancel</button>
-                            {note("new")}
-                        </p>
-                    </>
-                ) : (
-                    <p>
-                        {!canUpload && "Upload the photos to Cloudinary first, then copy each photo's link. "}
-                        <button onClick={() => open("new", emptyDraft(categories[0]?.id ?? ""))} disabled={busy || categories.length === 0}>New product</button>
-                    </p>
-                )}
-            </section>
         </AdminPage>
     );
 }

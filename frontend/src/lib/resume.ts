@@ -30,3 +30,7 @@ export const paymentOpened = keep<{ order: PaidOrder; items: TrackedItem[]; clos
 
 // The email a login code went to. The code works for 10 minutes.
 export const codeSentTo = keep<{ email: string }>("codeSentTo", 10);
+
+// The admin's open product form ("new", or the product's id): a phone reload,
+// or a look at another page, doesn't lose what was typed.
+export const productForm = keep<{ id: string; draft: object; opened: object }>("productForm", 24 * 60);

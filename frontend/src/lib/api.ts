@@ -1,4 +1,4 @@
-import { codeSentTo, paymentOpened } from "./resume"
+import { codeSentTo, paymentOpened, productForm } from "./resume"
 
 // Every authenticated request goes through here, so there is exactly one
 // place that knows how to attach a token and what to do when one is rejected.
@@ -21,7 +21,22 @@ export function getToken() {
     return token;
 }
 
+// The login ran out while this page was open. Whichever request finds out first
+// clears it, and the login page can then still say why they're there. Kept in the
+// tab, since that request may belong to the page they were just leaving.
+export function sessionEnded() {
+    try { return sessionStorage.getItem("sessionEnded") !== null; } catch { return false; }
+}
+
+function noteEnded(ended: boolean) {
+    try {
+        if (ended) sessionStorage.setItem("sessionEnded", "1");
+        else sessionStorage.removeItem("sessionEnded");
+    } catch { /* storage blocked */ }
+}
+
 export function saveToken(token: string) {
+    noteEnded(false);
     localStorage.setItem("accessToken", token);
 }
 
@@ -92,8 +107,10 @@ export async function logOut() {
         // and the cookie expires on its own.
     }
     clearToken();
+    noteEnded(false);
     paymentOpened.clear();
     codeSentTo.clear();
+    productForm.clear();
 }
 
 // Goes up with every change made through this tab, so the saved product list
@@ -123,6 +140,7 @@ export async function authFetchQuiet(path: string) {
     }
 
     if (response.status === 401) {
+        noteEnded(true);
         clearToken();
         return null;
     }
@@ -154,6 +172,7 @@ async function authResponse(path: string, options: RequestInit = {}) {
     }
 
     if (response.status === 401) {
+        noteEnded(true);
         clearToken();
 
         const from = window.location.pathname;

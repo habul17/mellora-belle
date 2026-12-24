@@ -2,9 +2,10 @@ import { useState, useEffect } from "react"
 import type { ReactNode } from "react"
 import { Link, Navigate, useParams } from "react-router-dom"
 import { getToken, authFetch, DOWN_MESSAGE, failureMessage } from "../lib/api"
-import { ORDER_STEPS, RETURN_REASONS, formatDate, formatDateTime, soldOutBeforePayment } from "../lib/orders"
+import { ORDER_STEPS, RETURN_REASONS, formatDate, formatDateTime, neverPaid, soldOutBeforePayment } from "../lib/orders"
 import type { OrderView } from "../lib/orders"
-import { business, returns } from "../lib/business"
+import { business, returns, shipping } from "../lib/business"
+import { announceCartChange } from "../lib/cartCount"
 import { formatPrice } from "../lib/format"
 import { sized } from "../lib/images"
 import { usePageTitle } from "../lib/usePageTitle"
@@ -61,13 +62,13 @@ function OrderDetail() {
                 <header className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-stone pb-6">
                     <div>
                         <h1 className="text-4xl sm:text-5xl">Order #{order.number}</h1>
-                        <p className="mt-2 text-sm text-muted">Placed on {formatDate(order.paidAt ?? order.createdAt)}</p>
+                        <p className="mt-2 text-sm text-muted">{order.status === "PENDING" || neverPaid(order) ? "Started" : "Placed"} on {formatDate(order.paidAt ?? order.createdAt)}</p>
                     </div>
                     <StatusBadge order={order} />
                 </header>
 
                 <div className="space-y-6">
-                    <OrderOutcome order={order} />
+                    {order.status === "PENDING" ? <PendingPayment order={order} onChange={setOrder} /> : <OrderOutcome order={order} />}
 
                     {reachedIndex >= 0 && (
                         <ol className="grid grid-cols-4 gap-2" aria-label="Order progress">
@@ -85,6 +86,13 @@ function OrderDetail() {
                                 );
                             })}
                         </ol>
+                    )}
+
+                    {(order.status === "PAID" || order.status === "PACKED") && (
+                        <p className="text-sm text-muted">
+                            We dispatch within {shipping.dispatchDays}, and it usually reaches you within {shipping.deliveryDays} after
+                            that. We'll email you the tracking link.
+                        </p>
                     )}
 
                     {shipped && (
@@ -121,7 +129,7 @@ function OrderDetail() {
                                 <div className="flex justify-between"><dt>Subtotal</dt><dd>{formatPrice(order.subtotal)}</dd></div>
                                 {order.discount > 0 && <div className="flex justify-between gap-4 text-plum"><dt>Combo offer: {order.offerName}</dt><dd className="shrink-0">−{formatPrice(order.discount)}</dd></div>}
                                 <div className="flex justify-between"><dt>Shipping</dt><dd>{order.shippingCost ? formatPrice(order.shippingCost) : "Free"}</dd></div>
-                                <div className="flex justify-between border-t border-stone pt-2 font-medium"><dt>Total paid</dt><dd>{formatPrice(order.totalAmount)}</dd></div>
+                                <div className="flex justify-between border-t border-stone pt-2 font-medium"><dt>{order.paidAt || order.refundNeeded || order.refundedAt ? "Total paid" : "Total"}</dt><dd>{formatPrice(order.totalAmount)}</dd></div>
                             </dl>
                         </Card>
 
@@ -183,6 +191,17 @@ function OrderOutcome({ order }: { order: OrderView }) {
         );
     }
 
+    if (neverPaid(order)) {
+        return (
+            <Notice>
+                <p>
+                    This order wasn't placed, because no payment reached us in time. If money did leave your
+                    account, <Link to="/contact" className={linkClass}>contact us</Link> with order #{order.number} and we'll sort it out.
+                </p>
+            </Notice>
+        );
+    }
+
     const declined = order.requestDeclineNote && order.status !== "CANCELLATION_REQUESTED" && order.status !== "RETURN_REQUESTED";
     const hasNews = order.status === "CANCELLATION_REQUESTED" || order.status === "RETURN_REQUESTED"
         || order.status === "CANCELLED" || order.status === "RETURNED" || declined || refund;
@@ -206,6 +225,41 @@ function OrderOutcome({ order }: { order: OrderView }) {
             {order.replacementSentAt && <p>We sent you a replacement on {formatDate(order.replacementSentAt)}.</p>}
             {declined && <p>We couldn't accept your request: {order.requestDeclineNote}</p>}
             {refund}
+        </Notice>
+    );
+}
+
+// Reached from "we're still confirming it with the bank". Asks once by itself,
+// then whenever they tap.
+function PendingPayment({ order, onChange }: FormProps) {
+    const [busy, setBusy] = useState(true);
+    const [asked, setAsked] = useState(0);
+
+    useEffect(() => {
+        let live = true;
+        authFetch(`/orders/${order.id}/confirm-payment`, { method: "POST" })
+            .then(async (data) => {
+                if (!data.status || data.status === "PENDING") return;
+                const latest = await authFetch(`/orders/${order.id}`);
+                if (!live || !latest.order) return;
+                announceCartChange();
+                onChange(latest.order);
+            })
+            .catch(() => { /* they can ask again */ })
+            .finally(() => { if (live) setBusy(false); });
+        return () => { live = false; };
+    }, [order.id, asked, onChange]);
+
+    return (
+        <Notice>
+            <p>
+                We haven't had your payment confirmed yet. If you've just paid, it can take a few minutes, so
+                please don't pay again. We'll email you as soon as it's confirmed.
+            </p>
+            <button type="button" disabled={busy} onClick={() => { setBusy(true); setAsked((n) => n + 1); }}
+                className="mt-1 min-h-11 font-medium underline underline-offset-4 disabled:text-muted disabled:no-underline">
+                {busy ? "Checking…" : "Check again"}
+            </button>
         </Notice>
     );
 }

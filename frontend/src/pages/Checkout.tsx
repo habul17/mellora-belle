@@ -13,6 +13,7 @@ import type { TrackedItem } from "../lib/analytics"
 import type { OrderView } from "../lib/orders"
 import { returns } from "../lib/business"
 import { bestOffer } from "../lib/offers"
+import type { Offer } from "../lib/offers"
 import { shippingEstimate, stateForPincode } from "../lib/pincode"
 import { cleanPhone, onlyDigits } from "../lib/typed"
 import { paymentOpened } from "../lib/resume"
@@ -126,6 +127,7 @@ function Checkout() {
     const [resuming, setResuming] = useState(() => paymentOpened.read() !== null);
     const payButton = useRef<HTMLDivElement>(null);
     const payInView = useInView(payButton, order);
+    const { offers } = useProducts();
 
     useEffect(() => {
         if (!token || !resuming) return;
@@ -365,7 +367,8 @@ function Checkout() {
         );
     }
 
-    const summary = <OrderSummary lines={lines} order={order} pincode={address.pincode} />;
+    const sums = sumsOf(lines, offers, order, address.pincode);
+    const summary = <OrderSummary lines={lines} sums={sums} />;
 
     if (order) {
         // Next to whichever Pay button is on the screen.
@@ -481,6 +484,13 @@ function Checkout() {
 
                         <div className="sm:col-span-2">
                             {message && message !== HOLD_ENDED && <Notice tone="error" className="mb-4">{message}</Notice>}
+                            {/* On phones the summary is further down: no surprises on the next page. */}
+                            {sums.total !== null && (
+                                <p className="mb-4 flex justify-between gap-4 text-sm lg:hidden" data-total-line>
+                                    <span className="text-muted">{sums.shippingCost ? `Total with ${formatPrice(sums.shippingCost)} shipping` : "Total, free shipping"}</span>
+                                    <span className="font-medium">{formatPrice(sums.total)}</span>
+                                </p>
+                            )}
                             <Button type="submit" disabled={submitting} className="w-full sm:w-auto">
                                 {submitting ? "Working out your total…" : "Continue to payment"}
                             </Button>
@@ -522,18 +532,20 @@ function Steps({ current }: { current: 1 | 2 }) {
     );
 }
 
-function OrderSummary({ lines, order, pincode }: { lines: SummaryLine[]; order: Order | null; pincode: string }) {
+// Before the order exists it's our own sum; after, it's what is charged.
+function sumsOf(lines: SummaryLine[], offers: Offer[], order: Order | null, pincode: string) {
     const subtotal = order?.subtotal ?? lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
-    const { offers } = useProducts();
-    // Before the order exists it's our own sum; after, it's what is charged.
-    const estimate = bestOffer(lines, offers);
     const offer = order
         ? order.discount > 0 ? { name: order.offerName, discount: order.discount } : null
-        : estimate;
+        : bestOffer(lines, offers);
     // Null until a pincode says what shipping costs.
     const shippingCost = order ? order.shippingCost : shippingEstimate(pincode, lines.reduce((sum, line) => sum + line.quantity, 0));
     const total = order ? order.totalAmount : shippingCost === null ? null : subtotal - (offer?.discount ?? 0) + shippingCost;
 
+    return { subtotal, offer, shippingCost, total };
+}
+
+function OrderSummary({ lines, sums: { subtotal, offer, shippingCost, total } }: { lines: SummaryLine[]; sums: ReturnType<typeof sumsOf> }) {
     return (
         <>
             <h2 className="text-2xl">Order summary</h2>

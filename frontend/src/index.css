@@ -121,6 +121,11 @@
     }
     /* The next thing to do. One per card. */
     .admin button.main:not(:disabled) { @apply bg-ink text-ivory hover:bg-plum; }
+    .admin button[aria-pressed="true"] { @apply border-plum bg-plum-soft font-semibold text-plum; }
+    /* For what's rarely wanted, or best not tapped by mistake. */
+    .admin button.quiet { @apply m-0 border-0 bg-transparent px-0 text-muted underline underline-offset-2 hover:text-ink; }
+    /* Saving stays in reach at the bottom of a long form. */
+    .admin .savebar { @apply sticky bottom-0 z-20 -mx-4 mt-4 border-t border-stone bg-white px-4 pt-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))]; }
     .admin table { @apply my-2 border-collapse; }
     .admin th, .admin td { @apply border border-stone px-2 py-1 text-left; }
 }
