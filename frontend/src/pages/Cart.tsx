@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react"
 import { Link } from "react-router-dom"
 import { getGuestCart, updateGuestCartItem, removeFromGuestCart } from "../lib/guestCart"
-import { getToken, authFetch, failureMessage } from "../lib/api"
+import { getToken, authFetch, failureMessage, sessionEnded } from "../lib/api"
+import { mergeLeftovers } from "../lib/account"
 import { announceCartChange } from "../lib/cartCount"
 import { bestOffer, offerNudge, possibleOffers } from "../lib/offers"
 import { loadCatalog, useProducts } from "../lib/useProducts"
@@ -10,6 +11,7 @@ import { MAX_PER_ITEM } from "../lib/guestCart"
 import { shipping } from "../lib/business"
 import { formatPrice } from "../lib/format"
 import { sized } from "../lib/images"
+import { linkClass } from "../lib/styles"
 import { usePageTitle } from "../lib/usePageTitle"
 import { Button, ButtonLink, Container, EmptyState, ErrorState, Notice, PageHeader, PageLoading } from "../components/ui"
 import { BagIcon } from "../components/icons"
@@ -85,6 +87,7 @@ async function guestLines(): Promise<CartLine[]> {
 
 async function fetchLines(): Promise<CartLine[]> {
     if (getToken()) {
+        await mergeLeftovers();
         const data = await authFetch("/cart");
         if (!data.cart) throw new Error(data.error ?? "Could not load your cart");
 
@@ -165,7 +168,12 @@ function Cart() {
 
         try {
             if (getToken()) {
-                await authFetch(`/cart/items/${line.id}`, { method: "DELETE" });
+                const data = await authFetch(`/cart/items/${line.id}`, { method: "DELETE" });
+                // Already gone (removed in another tab) is as good as removed.
+                if (data.error && data.error !== "Cart item not found") {
+                    setMessage(data.error);
+                    return;
+                }
                 announceCartChange();
             } else {
                 removeFromGuestCart(line.variantId);
@@ -186,7 +194,8 @@ function Cart() {
             <EmptyState title="Your cart is empty" icon={<BagIcon width={40} height={40} />}
                 action={<ButtonLink to="/shop">Shop the collection</ButtonLink>}>
                 <MergeNotice className="mb-4 text-left" />
-                <p>Once you add something, it'll wait for you here.</p>
+                <p>{!getToken() && sessionEnded() ? "You've been logged out, so your saved cart isn't showing." : "Once you add something, it'll wait for you here."}</p>
+                {!getToken() && <p className="mt-2"><Link to="/login?from=/cart" className={linkClass}>Log in to see your saved cart</Link></p>}
             </EmptyState>
         );
     }

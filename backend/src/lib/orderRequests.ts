@@ -163,7 +163,7 @@ export async function declineRequest(orderId: string, noteInput: unknown) {
 
     const isCancel = order.status === "CANCELLATION_REQUESTED";
     if (!isCancel && order.status !== "RETURN_REQUESTED") {
-        throw new OrderRequestError(409, "This order has no open request. Refresh to see its latest state.");
+        throw new OrderRequestError(409, "This order has no open request. Nothing was changed.");
     }
 
     const backTo: OrderStatus = isCancel ? (order.statusBeforeRequest ?? "PAID") : "DELIVERED";
@@ -195,7 +195,7 @@ export async function markReturned(orderId: string) {
     if (claimed.count === 0) {
         const exists = await prisma.order.count({ where: { id: orderId } });
         throw exists
-            ? new OrderRequestError(409, "This order has no open return request. Refresh to see its latest state.")
+            ? new OrderRequestError(409, "This order has no open return request. Nothing was changed.")
             : new OrderRequestError(404, "Order not found");
     }
 }
@@ -211,7 +211,7 @@ export async function markReplaced(orderId: string) {
     if (claimed.count === 0) {
         const exists = await prisma.order.count({ where: { id: orderId } });
         throw exists
-            ? new OrderRequestError(409, "This order isn't a return waiting for a refund. Refresh to see its latest state.")
+            ? new OrderRequestError(409, "This order isn't a return waiting for a refund. Nothing was changed.")
             : new OrderRequestError(404, "Order not found");
     }
 }
@@ -227,7 +227,7 @@ export async function markRefunded(orderId: string, amountInput: unknown, refere
     const owed = ((order.status === "CANCELLED" && order.payment?.status === "PAID") || order.status === "RETURNED") &&
         !order.replacementSentAt;
     if (!owed || order.refundedAt) {
-        throw new OrderRequestError(409, "This order isn't waiting for a refund. Refresh to see its latest state.");
+        throw new OrderRequestError(409, "This order isn't waiting for a refund. Nothing was changed.");
     }
 
     if (!Number.isInteger(amount) || amount < 1 || amount > order.totalAmount) {

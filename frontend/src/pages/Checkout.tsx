@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from "react"
 import type { FormEvent } from "react"
 import { Link, Navigate } from "react-router-dom"
-import { getToken, authFetch, failureMessage } from "../lib/api"
+import { getToken, authFetch, failureMessage, loggedInUserId } from "../lib/api"
+import { mergeLeftovers } from "../lib/account"
 import { loadRazorpay } from "../lib/razorpay"
 import { announceCartChange } from "../lib/cartCount"
 import { INDIAN_STATES } from "../lib/indianStates"
@@ -16,7 +17,7 @@ import { bestOffer } from "../lib/offers"
 import type { Offer } from "../lib/offers"
 import { shippingEstimate, stateForPincode } from "../lib/pincode"
 import { cleanPhone, onlyDigits } from "../lib/typed"
-import { paymentOpened } from "../lib/resume"
+import { addressDraft, paymentOpened } from "../lib/resume"
 import type { PaidOrder } from "../lib/resume"
 import { useInView } from "../lib/useInView"
 import { useProducts } from "../lib/useProducts"
@@ -111,9 +112,14 @@ function Checkout() {
 
     const [lines, setLines] = useState<SummaryLine[] | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
-    const [address, setAddress] = useState<Address>(EMPTY_ADDRESS);
+    // What they had typed before a reload or a look at another page.
+    const [left] = useState(() => {
+        const draft = addressDraft.read();
+        return draft?.userId === loggedInUserId() ? draft : null;
+    });
+    const [address, setAddress] = useState<Address>((left?.address as Address | undefined) ?? EMPTY_ADDRESS);
     // The state last filled in from a pincode, so a corrected pincode corrects it.
-    const [filledState, setFilledState] = useState("");
+    const [filledState, setFilledState] = useState(left?.filledState ?? "");
     const [order, setOrder] = useState<Order | null>(null);
     const [message, setMessage] = useState("");
     const [submitting, setSubmitting] = useState(false);
@@ -147,10 +153,16 @@ function Checkout() {
     }, [token, resuming]);
 
     useEffect(() => {
+        const userId = loggedInUserId();
+        // Without a login there's no telling whose it is; the last one saved stays.
+        if (userId && address !== EMPTY_ADDRESS) addressDraft.save({ userId, address, filledState });
+    }, [address, filledState]);
+
+    useEffect(() => {
         if (!token || resuming) return;
         let live = true;
 
-        authFetch("/cart")
+        mergeLeftovers().then(() => authFetch("/cart"))
             .then((data: CartResponse) => {
                 if (!live) return;
                 if (!data.cart) {
@@ -173,7 +185,7 @@ function Checkout() {
             .catch((err) => { if (live) setLoadError(failureMessage(err)); });
 
         // A returning customer starts with the address from their last order.
-        authFetch("/orders")
+        if (!left) authFetch("/orders")
             .then((data: { orders?: OrderView[] }) => {
                 const last = data.orders?.[0]?.address;
                 if (!live || !last) return;
@@ -186,7 +198,7 @@ function Checkout() {
             .catch(() => { /* the form just starts empty */ });
 
         return () => { live = false; };
-    }, [token, resuming]);
+    }, [token, resuming, left]);
 
     if (!token) {
         return <Navigate to="/login?from=/checkout" replace />;

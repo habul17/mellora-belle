@@ -172,7 +172,7 @@ export async function retryShipment(orderId: string) {
         ]);
     } else {
         const state = shipment.status === "BOOKED" ? "already booked" : "being booked now";
-        throw new ShipmentActionError(409, `This order is ${state}. Refresh to see its latest state.`);
+        throw new ShipmentActionError(409, `This order is ${state}. Nothing was changed.`);
     }
 
     processShipmentsSoon();

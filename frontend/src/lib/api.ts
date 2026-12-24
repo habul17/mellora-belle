@@ -1,4 +1,4 @@
-import { codeSentTo, paymentOpened, productForm } from "./resume"
+import { addressDraft, codeSentTo, paymentOpened, productForm } from "./resume"
 
 // Every authenticated request goes through here, so there is exactly one
 // place that knows how to attach a token and what to do when one is rejected.
@@ -84,16 +84,20 @@ export function refreshAccessToken() {
     return refreshing;
 }
 
-// Whether the person logged in runs the shop. Only decides which links show:
-// the server checks for itself on every admin request.
-export function isAdmin() {
+function tokenData(): { userId?: string; role?: string } {
     try {
         const payload = getToken()!.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/");
-        return JSON.parse(atob(payload)).role === "ADMIN";
+        return JSON.parse(atob(payload));
     } catch {
-        return false;
+        return {};
     }
 }
+
+// Whether the person logged in runs the shop. Only decides which links show:
+// the server checks for itself on every admin request.
+export const isAdmin = () => tokenData().role === "ADMIN";
+
+export const loggedInUserId = () => tokenData().userId ?? "";
 
 export async function logOut() {
     try {
@@ -109,6 +113,7 @@ export async function logOut() {
     clearToken();
     noteEnded(false);
     paymentOpened.clear();
+    addressDraft.clear();
     codeSentTo.clear();
     productForm.clear();
 }
@@ -175,7 +180,7 @@ async function authResponse(path: string, options: RequestInit = {}) {
         noteEnded(true);
         clearToken();
 
-        const from = window.location.pathname;
+        const from = window.location.pathname + window.location.search;
         const loginPage = from.startsWith("/admin") ? "/admin/login" : "/login";
         window.location.href = `${loginPage}?expired=1&from=${encodeURIComponent(from)}`;
 

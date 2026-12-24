@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react"
-import { Link, Navigate } from "react-router-dom"
+import type { ReactNode } from "react"
+import { Link, Navigate, useSearchParams } from "react-router-dom"
 import { getToken, authFetch, authDownload, failureMessage } from "../lib/api"
 import { formatPrice } from "../lib/format"
 import { sized } from "../lib/images"
@@ -52,9 +53,11 @@ function addressText({ address: a, customerEmail }: AdminOrderView) {
 const whatsApp = (order: AdminOrderView) =>
     `https://wa.me/91${order.address.phone}?text=${encodeURIComponent(`Hi ${order.address.fullName.split(" ")[0]}, this is Mellora Belle about your order #${order.number}. `)}`;
 
-// Orders paid in the last `days` days, and what they brought in after refunds.
+// Orders paid in the last `days` days, and what they brought in after refunds,
+// the ones already sent and the ones still owed.
 function sales(orders: AdminOrderView[], days: number) {
-    const recent = orders.filter((o) => o.paidAt && Date.now() - Date.parse(o.paidAt) < days * DAY_MS);
+    const kept = (o: AdminOrderView) => !o.refundNeeded && (o.refundAmount ?? 0) < o.totalAmount;
+    const recent = orders.filter((o) => kept(o) && o.paidAt && Date.now() - Date.parse(o.paidAt) < days * DAY_MS);
     const revenue = recent.reduce((sum, o) => sum + o.totalAmount - (o.refundAmount ?? 0), 0);
     return `${recent.length} ${recent.length === 1 ? "order" : "orders"}, ${formatPrice(revenue)}`;
 }
@@ -76,9 +79,13 @@ function cancelWindow(order: AdminOrderView) {
     return new Date(order.cancelUntil).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
 }
 
-// By order number, name, phone, email or tracking number.
+// The All tab shows this many at first, and this many more each time.
+const PAGE = 20;
+
+// By order number ("#1023" for exactly that one), name, phone, email or tracking number.
 function found(order: AdminOrderView, search: string) {
-    const wanted = search.trim().toLowerCase().replace(/^#/, "");
+    const wanted = search.trim().toLowerCase();
+    if (/^#\d+$/.test(wanted)) return wanted === `#${order.number}`;
     return !wanted || [String(order.number), order.address.fullName, order.address.phone, order.customerEmail, order.trackingNumber ?? "", order.shipment?.awb ?? ""]
         .some((text) => text.toLowerCase().includes(wanted));
 }
@@ -154,6 +161,16 @@ function ShipmentInfo({ order, shiprocket, busy, onBook }: { order: AdminOrderVi
     return <>{message}{update}</>;
 }
 
+function ByHand({ folded, children }: { folded: boolean; children: ReactNode }) {
+    if (!folded) return <div>{children}</div>;
+    return (
+        <details className="my-3">
+            <summary className="flex min-h-11 cursor-pointer items-center text-muted underline underline-offset-4">Collected, but still here? Mark it shipped yourself</summary>
+            {children}
+        </details>
+    );
+}
+
 function AdminOrders() {
     const token = getToken();
 
@@ -162,7 +179,18 @@ function AdminOrders() {
     const [shiprocket, setShiprocket] = useState(false);
     const pollsLeft = useRef(MAX_POLLS);
     const [error, setError] = useState<string | null>(null);
-    const [view, setView] = useState("to-pack");
+    // The tab is in the address, so Back returns to it. ?order=1023 is the link
+    // in the shop's emails: that one order, whichever tab it's in.
+    const [params, setParams] = useSearchParams();
+    const only = params.get("order");
+    const [firstView, setFirstView] = useState("to-pack");
+    const view = VIEWS.find((v) => v.key === params.get("view"))?.key ?? firstView;
+    const setView = (key: string) => {
+        setNotice("");
+        setProblem("");
+        setLimit(PAGE);
+        setParams({ view: key }, { replace: true });
+    };
     const [shipForms, setShipForms] = useState<Record<string, ShipForm>>({});
     const [declineNotes, setDeclineNotes] = useState<Record<string, string>>({});
     const [refundForms, setRefundForms] = useState<Record<string, RefundForm>>({});
@@ -170,6 +198,8 @@ function AdminOrders() {
     const [errors, setErrors] = useState<Record<string, string>>({});
     // Success goes at the top: a moved order leaves the current tab at once.
     const [notice, setNotice] = useState("");
+    const [problem, setProblem] = useState("");
+    const [limit, setLimit] = useState(PAGE);
     const [busyId, setBusyId] = useState<string | null>(null);
     const [search, setSearch] = useState("");
     const [copied, setCopied] = useState<string | null>(null);
@@ -188,7 +218,7 @@ function AdminOrders() {
                 setOrders(data.orders);
                 setShiprocket(Boolean(data.shiprocket));
                 // A customer waiting on an answer comes first.
-                if (data.orders.some(VIEWS[0]!.matches)) setView("requests");
+                if (data.orders.some(VIEWS[0]!.matches)) setFirstView("requests");
             })
             .catch((err) => setError(failureMessage(err)));
     }, [token]);
@@ -224,7 +254,7 @@ function AdminOrders() {
     }, [token]);
 
     if (!token) {
-        return <Navigate to="/admin/login?from=/admin/orders" replace />;
+        return <Navigate to={`/admin/login?from=${encodeURIComponent(`/admin/orders${params.toString() ? `?${params}` : ""}`)}`} replace />;
     }
 
     if (error || !orders) return <AdminPage title="Orders" error={error} loading />;
@@ -251,6 +281,7 @@ function AdminOrders() {
     async function act(order: AdminOrderView, path: string, init: RequestInit, done: string) {
         setBusyId(order.id);
         setNotice("");
+        setProblem("");
         setErrors((prev) => ({ ...prev, [order.id]: "" }));
 
         try {
@@ -261,7 +292,15 @@ function AdminOrders() {
                 setOrders((prev) => prev && prev.map((o) => (o.id === order.id ? data.order : o)));
                 setNotice(`Order #${order.number} ${done}`);
             } else {
-                setErrors((prev) => ({ ...prev, [order.id]: data.error ?? "Something went wrong" }));
+                // Usually the order has moved on since this page was opened, so
+                // show it as it is now. If that takes it out of this tab, the
+                // reason has to be at the top.
+                const error = data.error ?? "Something went wrong";
+                const latest = await authFetch("/admin/orders").catch(() => null);
+                const now = latest?.orders?.find((o: AdminOrderView) => o.id === order.id);
+                if (latest?.orders) setOrders(latest.orders);
+                if (now && now.status !== order.status) setProblem(`Order #${order.number}: ${error}`);
+                else setErrors((prev) => ({ ...prev, [order.id]: error }));
             }
         } catch (err) {
             setErrors((prev) => ({ ...prev, [order.id]: failureMessage(err, "Could not reach the server. Check the order before trying again.") }));
@@ -272,6 +311,11 @@ function AdminOrders() {
 
     function moveTo(order: AdminOrderView, status: OrderStatus) {
         if (status === "DELIVERED" && !window.confirm(`Mark order #${order.number} as delivered? This can't be undone.`)) {
+            return;
+        }
+        const { courierName, trackingNumber } = shipFormFor(order);
+        if (status === "SHIPPED" && courierName.trim() && trackingNumber.trim()
+            && !window.confirm(`Mark order #${order.number} as shipped with ${courierName.trim()}, tracking number ${trackingNumber.trim()}? The customer is emailed now.`)) {
             return;
         }
         const canCancelUntil = status === "PACKED" ? cancelWindow(order) : null;
@@ -316,7 +360,8 @@ function AdminOrders() {
 
     function markRefunded(order: AdminOrderView) {
         const form = refundFormFor(order);
-        if (!window.confirm(`Have you already refunded ₹${form.amount} in Razorpay? The customer is emailed now. This page doesn't send the money.`)) return;
+        // Without an amount the server says what's missing.
+        if (Number(form.amount) > 0 && !window.confirm(`Have you already refunded ₹${form.amount} in Razorpay? The customer is emailed now. This page doesn't send the money.`)) return;
         act(order, "refund", { method: "POST", body: JSON.stringify({ amount: Number(form.amount), reference: form.reference }) },
             "marked refunded, and the customer is being emailed.");
     }
@@ -340,8 +385,12 @@ function AdminOrders() {
     }
 
     const current = VIEWS.find((v) => v.key === view) ?? VIEWS[0]!;
-    const visible = orders.filter((o) => current.matches(o) && (view !== "all" || found(o, search)));
-    if (OLDEST_FIRST.includes(view)) visible.sort((a, b) => placed(a) - placed(b));
+    const matching = only
+        ? orders.filter((o) => String(o.number) === only)
+        : orders.filter((o) => current.matches(o) && (view !== "all" || found(o, search)));
+    if (!only && OLDEST_FIRST.includes(view)) matching.sort((a, b) => placed(a) - placed(b));
+    // Finished orders pile up; work to be done is always shown in full.
+    const visible = only || OLDEST_FIRST.includes(view) ? matching : matching.slice(0, limit);
     // Empty tabs only get in the way. The one being looked at stays.
     const tabs = VIEWS.map((v) => ({ ...v, count: orders.filter(v.matches).length }))
         .filter((v) => v.count > 0 || v.key === view || v.key === "to-pack" || v.key === "all");
@@ -355,7 +404,7 @@ function AdminOrders() {
 
             <nav aria-label="Orders by step">
                 {tabs.map((v) => (
-                    <button key={v.key} onClick={() => setView(v.key)} aria-pressed={v.key === view}>
+                    <button key={v.key} onClick={() => setView(v.key)} aria-pressed={!only && v.key === view}>
                         {v.label} ({v.count})
                     </button>
                 ))}
@@ -363,13 +412,17 @@ function AdminOrders() {
 
             {notice && <p role="status" className="border border-olive/30 bg-olive-soft px-4 py-3 text-olive"><strong>{notice}</strong></p>}
 
-            {view === "all" && orders.length > 0 && (
-                <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} className="mt-2 w-full sm:w-96"
+            {problem && <p role="alert" className="border border-rust/30 bg-rust-soft px-4 py-3 text-rust"><strong>{problem}</strong></p>}
+
+            {!only && view === "all" && orders.length > 0 && (
+                <input type="search" value={search} onChange={(e) => { setSearch(e.target.value); setLimit(PAGE); }} className="mt-2 w-full sm:w-96"
                     placeholder="Name, phone or order number" aria-label="Search orders" />
             )}
 
+            {only && visible.length > 0 && <p className="text-sm text-muted">Showing only order #{only}. Tap a tab to see the others.</p>}
+
             {visible.length === 0 && (
-                <p>{view === "to-pack" ? "Nothing to pack. You're all caught up." : view === "all" && search ? "No order matches that." : "Nothing here."}</p>
+                <p>{only ? `Order #${only} isn't in this list. Its payment may not have come through.` : view === "to-pack" ? "Nothing to pack. You're all caught up." : view === "all" && search ? "No order matches that." : "Nothing here."}</p>
             )}
 
             {visible.map((order) => {
@@ -454,11 +507,9 @@ function AdminOrders() {
                             </>
                         )}
 
+                        {/* A booked parcel moves to Shipped by itself, so this is out of the way. */}
                         {order.status === "PACKED" && (
-                            <div>
-                                {order.shipment?.status === "BOOKED" && (
-                                    <p>Only if the courier has collected it and the order hasn't moved by itself:</p>
-                                )}
+                            <ByHand folded={order.shipment?.status === "BOOKED"}>
                                 <input placeholder="Courier (e.g. Delhivery)" aria-label="Courier" value={form.courierName}
                                     onChange={(e) => updateShipForm(order, "courierName", e.target.value)} />
                                 <input placeholder="Tracking number" aria-label="Tracking number" value={form.trackingNumber}
@@ -468,7 +519,7 @@ function AdminOrders() {
                                 <button disabled={busy} onClick={() => moveTo(order, "SHIPPED")}>
                                     Mark as shipped and email the customer
                                 </button>
-                            </div>
+                            </ByHand>
                         )}
 
                         {(order.status === "PAID" || order.status === "PACKED") && (
@@ -522,6 +573,10 @@ function AdminOrders() {
                     </section>
                 );
             })}
+
+            {visible.length < matching.length && (
+                <p><button onClick={() => setLimit((n) => n + PAGE)}>Show more ({matching.length - visible.length} left)</button></p>
+            )}
 
             <p className="mt-8">
                 <button onClick={downloadOrders}>Download all orders (Excel)</button><br />

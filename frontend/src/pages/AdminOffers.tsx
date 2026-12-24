@@ -2,7 +2,9 @@ import { useEffect, useState } from "react"
 import { Navigate } from "react-router-dom"
 import AdminPage from "../components/AdminPage"
 import { authFetch, failureMessage, getToken } from "../lib/api"
+import { possibleOffers } from "../lib/offers"
 import type { Offer } from "../lib/offers"
+import { useProducts } from "../lib/useProducts"
 
 type AdminOffer = Offer & { isActive: boolean };
 
@@ -14,6 +16,8 @@ function AdminOffers() {
     const [error, setError] = useState<string | null>(null);
     const [busyId, setBusyId] = useState<string | null>(null);
     const [message, setMessage] = useState<{ id: string; text: string } | null>(null);
+
+    const { products } = useProducts();
 
     useEffect(() => {
         if (!token) return;
@@ -74,6 +78,12 @@ function AdminOffers() {
                             <button className={offer.isActive ? "" : "main"} onClick={() => save(offer, !offer.isActive)} disabled={busy}>{offer.isActive ? "Turn off" : "Turn on"}</button>
                             {message?.id === offer.id && <strong> {message.text}</strong>}
                         </p>
+                        {products && possibleOffers([offer], products).length === 0 && (
+                            <p className="text-sm text-rust">
+                                It needs products on sale in {offer.minCategories} categories. The shop has{" "}
+                                {new Set(products.map((p) => p.categoryId)).size} now, so customers won't see it yet.
+                            </p>
+                        )}
                     </section>
                 );
             })}

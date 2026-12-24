@@ -746,7 +746,7 @@ app.patch("/cart/items/:id", requireAuth, async (req, res) => {
         // whose size sold down below their quantity couldn't step it back.
         if (variant && quantity > cartItem.quantity) {
             const available = variant.stockQuantity + ((await heldFor(userId)).get(variant.id) ?? 0);
-            if (available < quantity) return res.status(400).json({ error: `Only ${available} left in stock` });
+            if (available < quantity) return res.status(400).json({ error: available <= 0 ? "Sorry, this size just sold out" : `Only ${available} left in this size` });
         }
 
         const updatedItem = await prisma.cartItem.update({
@@ -788,6 +788,10 @@ app.delete("/cart/items/:id", requireAuth, async (req, res) => {
 });
 
 const RESERVATION_MINUTES = Number(process.env.RESERVATION_MINUTES) || 15;
+const holdUntil = () => new Date(Date.now() + RESERVATION_MINUTES * 60 * 1000);
+// Opening a bank app and approving a payment can take this long. A hold with
+// less left is started again when they tap Pay.
+const TIME_TO_PAY_MS = 5 * 60 * 1000;
 
 // A pending order is a snapshot of the cart taken when checkout started.
 // If the cart has changed since, that snapshot is stale and must be rebuilt.
@@ -877,8 +881,11 @@ app.post("/checkout", requireAuth, checkoutLimit, async (req, res) => {
                 return res.status(400).json({ error: "Your cart is empty" });
             } else {
                 const updatedOrder = await prisma.order.update({
-                    where: { id: existingOrder.id },
+                    where: { id: existingOrder.id, status: "PENDING" },
                     data: {
+                        // The time starts again too, or they could reach the
+                        // payment page with a minute left.
+                        reservedUntil: holdUntil(),
                         fullName,
                         phone: String(phone),
                         addressLine1,
@@ -942,7 +949,7 @@ app.post("/checkout", requireAuth, checkoutLimit, async (req, res) => {
                     city,
                     state,
                     pincode: String(pincode),
-                    reservedUntil: new Date(Date.now() + RESERVATION_MINUTES * 60 * 1000),
+                    reservedUntil: holdUntil(),
                     items: { create: orderItems }
                 }
             });
@@ -989,9 +996,24 @@ app.post("/orders/:id/payment", requireAuth, paymentLimit, async (req, res) => {
             return res.status(400).json({ error: "Your reservation expired. Please checkout again", startAgain: true });
         }
 
+        let { reservedUntil } = order;
+        if (reservedUntil.getTime() - Date.now() < TIME_TO_PAY_MS) {
+            // Only while the hold is still good: once it has run out, the stock
+            // may already be going back on sale.
+            const renewed = holdUntil();
+            const { count } = await prisma.order.updateMany({
+                where: { id, status: "PENDING", reservedUntil: { gt: new Date() } },
+                data: { reservedUntil: renewed }
+            });
+            if (count === 0) {
+                return res.status(400).json({ error: "Your reservation expired. Please checkout again", startAgain: true });
+            }
+            reservedUntil = renewed;
+        }
+
         // Worked out here rather than in the browser, because a customer's
         // phone clock can be minutes off and would close the window too early.
-        const expiresInSeconds = Math.floor((order.reservedUntil.getTime() - Date.now()) / 1000);
+        const expiresInSeconds = Math.floor((reservedUntil.getTime() - Date.now()) / 1000);
 
         // Re-opening the payment sheet must not create a second Razorpay order
         // against the same purchase.
@@ -1079,14 +1101,16 @@ app.post("/orders/:id/confirm-payment", requireAuth, paymentLimit, async (req, r
     }
 });
 
-// A customer's order history. Only orders that were actually paid: abandoned
-// checkouts that expired unpaid are not orders the customer thinks they placed.
+// A customer's order history. Orders that were paid, and any whose payment is
+// under way: someone who has just paid must find it here before the bank
+// confirms it. Abandoned checkouts that expired unpaid are not orders the
+// customer thinks they placed.
 app.get("/orders", requireAuth, async (req, res) => {
     const userId = (req as any).user.userId;
 
     try {
         const orders = await prisma.order.findMany({
-            where: { userId, payment: { status: "PAID" } },
+            where: { userId, OR: [{ payment: { status: "PAID" } }, { status: "PENDING", payment: { isNot: null } }] },
             include: orderViewInclude,
             orderBy: { createdAt: "desc" }
         });
@@ -1260,7 +1284,7 @@ app.patch("/admin/orders/:id/status", requireAuth, requireAdmin, async (req, res
             if (!current) return res.status(404).json({ error: "Order not found" });
 
             return res.status(409).json({
-                error: `This order is ${describeStatus(current.status)} now. Refresh to see its latest state.`
+                error: `This order is ${describeStatus(current.status)} now, so nothing was changed.`
             });
         }
 

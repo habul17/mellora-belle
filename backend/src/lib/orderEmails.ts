@@ -171,7 +171,7 @@ function newOrderForShopEmail(order: EmailOrder) {
                 Email: ${escapeHtml(order.user.email)}
             </p>
             <p>The customer can cancel until ${cancelUntil}. Pack it after that, within ${store.dispatchDays}.</p>
-            ${emailButton(`${siteUrl()}/admin/orders`, "Open the orders page")}`
+            ${emailButton(`${siteUrl()}/admin/orders?order=${order.number}`, "Open this order")}`
     };
 }
 
@@ -191,7 +191,7 @@ function requestForShopEmail(order: EmailOrder, what: "cancel" | "return") {
                 Phone: ${escapeHtml(order.phone)}
             </p>
             <p>Approve or decline it on the orders page.</p>
-            ${emailButton(`${siteUrl()}/admin/orders`, "Open the orders page")}`
+            ${emailButton(`${siteUrl()}/admin/orders?order=${order.number}`, "Open this order")}`
     };
 }
 

@@ -256,6 +256,7 @@ function PendingPayment({ order, onChange }: FormProps) {
                 We haven't had your payment confirmed yet. If you've just paid, it can take a few minutes, so
                 please don't pay again. We'll email you as soon as it's confirmed.
             </p>
+            <p className="mt-2">Closed the payment window without paying? <Link to="/checkout" className={linkClass}>Go back to checkout</Link></p>
             <button type="button" disabled={busy} onClick={() => { setBusy(true); setAsked((n) => n + 1); }}
                 className="mt-1 min-h-11 font-medium underline underline-offset-4 disabled:text-muted disabled:no-underline">
                 {busy ? "Checking…" : "Check again"}

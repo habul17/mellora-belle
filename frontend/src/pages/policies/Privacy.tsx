@@ -61,8 +61,9 @@ function Privacy() {
                 <h2>Your browser</h2>
                 <p>
                     We keep you signed in with a secure cookie and your browser's local storage,
-                    and keep your cart in local storage so you don't lose it. Razorpay's payment
-                    window may use its own cookies when you pay.
+                    and keep your cart in local storage so you don't lose it. The address
+                    you type at checkout is kept in that browser tab for up to a day, for the
+                    same reason, and logging out removes it. Razorpay's payment window may use its own cookies when you pay.
                 </p>
                 {trackers ? (
                     <p>
