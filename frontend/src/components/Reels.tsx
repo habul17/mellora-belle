@@ -77,16 +77,16 @@ export function ReelsSection() {
                         {reels.map((reel, i) => (
                             <button key={reel.id} type="button" onClick={() => setOpen(i)}
                                 aria-label={`Play reel${reel.product ? `: ${reel.product.name}` : ""}`}
-                                className="group relative aspect-[9/16] w-[44%] shrink-0 snap-start overflow-hidden bg-sand text-left first:ml-auto last:mr-auto sm:w-[calc((100%-1.5rem)/3)] lg:w-[calc((100%-3rem)/5)]">
+                                className="group relative isolate aspect-[9/16] w-[44%] shrink-0 snap-start overflow-hidden rounded-card bg-sand text-left first:ml-auto last:mr-auto sm:w-[calc((100%-1.5rem)/3)] lg:w-[calc((100%-3rem)/5)]">
                                 <img src={reelCover(reel.videoUrl, 480)} srcSet={COVER_WIDTHS.map((w) => `${reelCover(reel.videoUrl, w)} ${w}w`).join(", ")}
                                     sizes="(min-width: 1024px) 210px, (min-width: 640px) 30vw, 44vw" alt="" loading="lazy"
                                     className="absolute inset-0 size-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" />
                                 <span className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-ink/60 to-transparent" aria-hidden="true" />
                                 <PlayIcon className="absolute top-3 right-3 text-ivory drop-shadow" width={22} height={22} />
                                 {reel.product && (
-                                    <span className="absolute inset-x-2 bottom-2 flex items-center gap-2 bg-ink/45 p-1.5 pr-2 text-ivory backdrop-blur-sm">
+                                    <span className="absolute inset-x-2 bottom-2 flex items-center gap-2 rounded-box bg-ink/45 p-1.5 pr-2 text-ivory backdrop-blur-sm">
                                         {reel.product.image && (
-                                            <img src={sized(reel.product.image, 96)} alt="" loading="lazy" className="aspect-[3/4] w-8 shrink-0 object-cover sm:w-9" />
+                                            <img src={sized(reel.product.image, 96)} alt="" loading="lazy" className="aspect-[3/4] w-8 shrink-0 rounded-tag object-cover sm:w-9" />
                                         )}
                                         <span className="min-w-0">
                                             <span className="line-clamp-2 text-[13px] leading-tight font-medium">{reel.product.name}</span>
@@ -214,7 +214,7 @@ function ReelPlayer({ reels, index, onChange }: { reels: Reel[]; index: number |
                     </button>
 
                     <div className="relative">
-                        <div className="relative aspect-[9/16] h-[min(76dvh,calc((100vw-2rem)*16/9))] overflow-hidden bg-black"
+                        <div className="relative aspect-[9/16] h-[min(76dvh,calc((100vw-2rem)*16/9))] overflow-hidden rounded-card bg-black"
                             onTouchStart={swipeStart} onTouchEnd={swipeEnd}>
                             <video ref={video} key={reel.id} src={reelVideo(reel.videoUrl)} poster={reelCover(reel.videoUrl, 720)}
                                 playsInline loop preload="auto" onClick={togglePlay}
@@ -232,9 +232,9 @@ function ReelPlayer({ reels, index, onChange }: { reels: Reel[]; index: number |
                             </button>
                             {reel.product && (
                                 <Link to={`/products/${reel.product.slug}`}
-                                    className="absolute inset-x-3 bottom-3 flex items-center gap-3 bg-ivory p-2 pr-3 text-ink transition-colors hover:bg-white">
+                                    className="absolute inset-x-3 bottom-3 flex items-center gap-3 rounded-box bg-ivory p-2 pr-3 text-ink transition-colors hover:bg-white">
                                     {reel.product.image && (
-                                        <img src={sized(reel.product.image, 120)} alt="" className="aspect-[3/4] w-11 shrink-0 object-cover" />
+                                        <img src={sized(reel.product.image, 120)} alt="" className="aspect-[3/4] w-11 shrink-0 rounded-tag object-cover" />
                                     )}
                                     <span className="min-w-0 flex-1">
                                         <span className="line-clamp-2 font-serif text-lg leading-tight">{reel.product.name}</span>

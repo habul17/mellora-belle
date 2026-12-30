@@ -456,7 +456,7 @@ function AdminProducts() {
     }
 
     const note = (id: string) => message?.id === id && !message.atTop && <strong role="status"> {message.text}</strong>;
-    const topNote = (id: string) => message?.id === id && message.atTop && <p role="status" className="bg-sand px-3 py-2">{message.text}</p>;
+    const topNote = (id: string) => message?.id === id && message.atTop && <p role="status" className="rounded-box bg-sand px-3 py-2">{message.text}</p>;
 
     return (
         <AdminPage title="Products">

@@ -97,7 +97,7 @@ function AdminStock() {
     return (
         <AdminPage title="Stock">
             {low.length > 0 && (
-                <p className="border border-rust/30 bg-rust-soft px-4 py-3">
+                <p className="rounded-box border border-rust/30 bg-rust-soft px-4 py-3">
                     <strong>Running low:</strong>{" "}
                     {low.map(({ product, variant }) => `${product.name} ${variant.size} (${variant.stockQuantity === 0 ? "sold out" : `${variant.stockQuantity} left`})`).join(", ")}
                 </p>
@@ -105,7 +105,7 @@ function AdminStock() {
 
             <p>Type how many are left to sell. {Object.keys(setAside).length > 0 && "Leave out pieces set aside for orders: they're already taken off."}</p>
 
-            <div className="grid items-start gap-x-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 items-start gap-x-4 md:grid-cols-2">
                 {products.map((product) => (
                     <section key={product.id}>
                         <h2>{product.name}</h2>

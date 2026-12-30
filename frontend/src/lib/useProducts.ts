@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
 import { changesMade, DOWN_MESSAGE, ServerDownError } from "./api"
 import { fetchCatalog, fetchProduct } from "./products"
 import type { Catalog, Product } from "./products"
@@ -9,6 +9,7 @@ const FRESH_FOR_MS = 60_000;
 // The last list that arrived. Shown at once while a newer one loads, so going
 // back to the shop never blinks or loses the visitor's place.
 let latest: Catalog | null = null;
+const watching = new Set<() => void>();
 let cached: { at: number; changes: number; request: Promise<Catalog> } | null = null;
 
 export function loadCatalog() {
@@ -16,10 +17,17 @@ export function loadCatalog() {
         const request = fetchCatalog();
         cached = { at: Date.now(), changes: changesMade(), request };
         // A failed request mustn't be reused: the next page gets a fresh try.
-        request.then((found) => { latest = found; }, () => { /* told below */ });
+        request.then((found) => { latest = found; watching.forEach((tell) => tell()); }, () => { /* told below */ });
         request.catch(() => { if (cached?.request === request) cached = null; });
     }
     return cached.request;
+}
+
+// The last list, for something that can do without: it never asks the server.
+export const useSeenCatalog = () => useSyncExternalStore(watch, () => latest);
+function watch(tell: () => void) {
+    watching.add(tell);
+    return () => { watching.delete(tell); };
 }
 
 export const seenProduct = (slug: string | undefined) => latest?.products.find((product) => product.slug === slug);

@@ -410,9 +410,9 @@ function AdminOrders() {
                 ))}
             </nav>
 
-            {notice && <p role="status" className="border border-olive/30 bg-olive-soft px-4 py-3 text-olive"><strong>{notice}</strong></p>}
+            {notice && <p role="status" className="rounded-box border border-olive/30 bg-olive-soft px-4 py-3 text-olive"><strong>{notice}</strong></p>}
 
-            {problem && <p role="alert" className="border border-rust/30 bg-rust-soft px-4 py-3 text-rust"><strong>{problem}</strong></p>}
+            {problem && <p role="alert" className="rounded-box border border-rust/30 bg-rust-soft px-4 py-3 text-rust"><strong>{problem}</strong></p>}
 
             {!only && view === "all" && orders.length > 0 && (
                 <input type="search" value={search} onChange={(e) => { setSearch(e.target.value); setLimit(PAGE); }} className="mt-2 w-full sm:w-96"
@@ -435,8 +435,8 @@ function AdminOrders() {
                     <section key={order.id}>
                         <h2>
                             Order #{order.number}{" "}
-                            <span className={`ml-1 inline-block px-2 text-sm ${toneFor(order)}`}>{adminLabel(order)}</span>
-                            {waiting(order) && <span className="ml-2 inline-block bg-rust-soft px-2 text-sm text-rust">{waiting(order)}</span>}
+                            <span className={`ml-1 inline-block rounded-tag px-2 text-sm ${toneFor(order)}`}>{adminLabel(order)}</span>
+                            {waiting(order) && <span className="ml-2 inline-block rounded-tag bg-rust-soft px-2 text-sm text-rust">{waiting(order)}</span>}
                         </h2>
                         <p>
                             Paid {order.paidAt ? formatDateTime(order.paidAt) : "-"} · <strong>{formatPrice(order.totalAmount)}</strong>
@@ -450,7 +450,7 @@ function AdminOrders() {
                                 <div key={item.id} className="flex items-center gap-3">
                                     {item.image
                                         ? <img src={sized(item.image, 160)} alt="" loading="lazy" className="aspect-[2/3] w-12 shrink-0 bg-sand object-cover" />
-                                        : <span className="aspect-[2/3] w-12 shrink-0 bg-sand" />}
+                                        : <span className="aspect-[2/3] w-12 rounded-box shrink-0 bg-sand" />}
                                     <span>{item.productName}<br /><strong>Size {item.size} × {item.quantity}</strong></span>
                                 </div>
                             ))}

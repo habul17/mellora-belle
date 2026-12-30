@@ -68,14 +68,14 @@ function AdminOffers() {
                     <section key={offer.id} data-offer={offer.id}>
                         <h2>
                             {offer.name}{" "}
-                            <span className={`ml-1 inline-block px-2 text-sm ${offer.isActive ? "bg-olive-soft text-olive" : "bg-sand text-muted"}`}>{offer.isActive ? "ON" : "OFF"}</span>
+                            <span className={`ml-1 inline-block rounded-tag px-2 text-sm ${offer.isActive ? "bg-olive-soft text-olive" : "bg-sand text-muted"}`}>{offer.isActive ? "ON" : "OFF"}</span>
                         </h2>
                         <p>
-                            <label>Code{" "}
+                            <label className="inline-block whitespace-nowrap">Code{" "}
                                 <input value={code} maxLength={15} autoCapitalize="characters" autoComplete="off" spellCheck={false} disabled={busy} style={{ width: "11rem" }}
                                     onChange={(e) => type({ code: e.target.value.toUpperCase() })} />
                             </label>{" "}
-                            <label>₹ off{" "}
+                            <label className="inline-block whitespace-nowrap">₹ off{" "}
                                 <input type="number" inputMode="numeric" min={1} max={5000} value={amount} disabled={busy} style={{ width: "6rem" }}
                                     onChange={(e) => type({ amount: e.target.value })} />
                             </label>{" "}

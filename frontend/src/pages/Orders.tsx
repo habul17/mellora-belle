@@ -53,11 +53,11 @@ function Orders() {
                     {orders.map((order) => (
                         <li key={order.id}>
                             <Link to={`/orders/${order.id}`}
-                                className="flex items-center gap-4 border border-stone bg-white p-4 transition-colors hover:border-ink sm:gap-6 sm:p-5">
+                                className="flex items-center gap-4 rounded-card border border-stone bg-white p-4 transition-colors hover:border-ink sm:gap-6 sm:p-5">
                                 <div className="flex shrink-0 -space-x-6">
                                     {order.items.slice(0, 2).map((item) => item.image
-                                        ? <img key={item.id} src={sized(item.image, 160)} alt="" className="aspect-[2/3] w-14 border-2 border-white bg-sand object-cover" />
-                                        : <div key={item.id} className="aspect-[2/3] w-14 border-2 border-white bg-sand" />)}
+                                        ? <img key={item.id} src={sized(item.image, 160)} alt="" className="aspect-[2/3] w-14 rounded-box border-2 border-white bg-sand object-cover" />
+                                        : <div key={item.id} className="aspect-[2/3] w-14 rounded-box border-2 border-white bg-sand" />)}
                                 </div>
                                 <div className="min-w-0 flex-1">
                                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

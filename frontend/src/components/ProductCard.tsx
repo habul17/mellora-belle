@@ -41,7 +41,7 @@ function ProductCard({ product, eager }: { product: Product; eager: boolean }) {
 
     return (
         <Link to={`/products/${product.slug}`} className="group block">
-            <div className="relative aspect-[2/3] overflow-hidden bg-sand">
+            <div className="relative isolate aspect-[2/3] overflow-hidden rounded-card bg-sand">
                 {first && (
                     <img src={sized(first, 600)} srcSet={srcSet(first, [300, 450, 600, 900])} sizes={SIZES}
                         alt={product.name} loading={eager ? "eager" : "lazy"}

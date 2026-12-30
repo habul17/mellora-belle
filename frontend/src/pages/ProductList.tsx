@@ -103,7 +103,7 @@ function ProductList() {
                         {[[null, "All"] as const, ...categories].map(([slug, name]) => (
                             <button key={slug ?? "all"} type="button" aria-pressed={slug === category}
                                 onClick={() => write({ category: slug ?? "" })}
-                                className={`min-h-11 border px-4 text-sm transition-colors ${slug === category ? "border-ink bg-ink text-ivory" : "border-stone bg-white hover:border-ink"}`}>
+                                className={`min-h-11 rounded-box border px-4 text-sm transition-colors ${slug === category ? "border-ink bg-ink text-ivory" : "border-stone bg-white hover:border-ink"}`}>
                                 {name}
                             </button>
                         ))}

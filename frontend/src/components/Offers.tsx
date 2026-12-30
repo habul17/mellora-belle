@@ -11,7 +11,7 @@ export function OffersSection({ offers }: { offers: Offer[] }) {
     return (
         <section className="pt-16 sm:pt-24" aria-labelledby="offers-title">
             <Container>
-                <div className="border border-gold/50 bg-white px-5 py-10 text-center sm:px-10 sm:py-14">
+                <div className="rounded-card border border-gold/50 bg-white px-5 py-10 text-center sm:px-10 sm:py-14">
                     <p className={eyebrowClass}>Coupons</p>
                     <h2 id="offers-title" className={`mt-3 ${sectionTitleClass}`}>More styles. More choices. More savings!</h2>
                     <ul className="mx-auto mt-8 flex max-w-4xl flex-col divide-y divide-stone sm:mt-10 sm:flex-row sm:divide-x sm:divide-y-0">

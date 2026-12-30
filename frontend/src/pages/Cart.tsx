@@ -263,14 +263,14 @@ function Cart() {
                                         </div>
 
                                         <div className="mt-auto flex items-center justify-between pt-4">
-                                            <div className="flex items-center border border-stone">
+                                            <div className="flex items-center rounded-box border border-stone">
                                                 <button type="button" aria-label="One fewer" disabled={busy || line.quantity <= 1}
                                                     onClick={() => changeQuantity(line, line.quantity - 1)}
-                                                    className="size-11 text-lg transition-colors hover:bg-sand disabled:text-muted/50 disabled:hover:bg-transparent">−</button>
+                                                    className="size-11 rounded-l-box text-lg transition-colors hover:bg-sand disabled:text-muted/50 disabled:hover:bg-transparent">−</button>
                                                 <span className="w-8 text-center text-sm" aria-live="polite">{line.quantity}</span>
                                                 <button type="button" aria-label="One more" disabled={busy || line.quantity >= Math.min(MAX_PER_ITEM, line.stock ?? MAX_PER_ITEM)}
                                                     onClick={() => changeQuantity(line, line.quantity + 1)}
-                                                    className="size-11 text-lg transition-colors hover:bg-sand disabled:text-muted/50">+</button>
+                                                    className="size-11 rounded-r-box text-lg transition-colors hover:bg-sand disabled:text-muted/50">+</button>
                                             </div>
                                             <button type="button" disabled={busy} onClick={() => removeLine(line)}
                                                 className={`text-muted ${capsLinkClass}`}>
@@ -283,7 +283,7 @@ function Cart() {
                         })}
                     </ul>
 
-                    <aside className="h-fit bg-sand p-6 sm:p-8 lg:sticky lg:top-28">
+                    <aside className="h-fit rounded-card bg-sand p-6 sm:p-8 lg:sticky lg:top-28">
                         <h2 className="text-2xl">Order summary</h2>
                         <dl className="mt-6 space-y-3 text-sm">
                             <div className="flex justify-between">
@@ -315,7 +315,7 @@ function Cart() {
                             )}
                         </dl>
                         {nudge && (
-                            <p className="mt-4 bg-plum-soft px-3 py-2.5 text-sm text-plum">
+                            <p className="mt-4 rounded-box bg-plum-soft px-3 py-2.5 text-sm text-plum">
                                 {nudge}
                                 {/* Until shipping is free, there are pieces to add just below. */}
                                 {freeShipping && <> <Link to="/shop" className={`whitespace-nowrap ${linkClass}`}>Add more</Link></>}
@@ -369,7 +369,7 @@ function Cart() {
 }
 
 function PhotoLink({ slug, children }: { slug: string | null; children: ReactNode }) {
-    const box = "block aspect-[2/3] w-24 shrink-0 self-start bg-sand sm:w-28";
+    const box = "block aspect-[2/3] overflow-hidden rounded-box w-24 shrink-0 self-start bg-sand sm:w-28";
     return slug
         ? <Link to={`/products/${slug}`} tabIndex={-1} aria-hidden="true" className={box}>{children}</Link>
         : <div className={box}>{children}</div>;

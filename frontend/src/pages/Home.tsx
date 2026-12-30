@@ -54,7 +54,7 @@ function Home() {
                 <div className="mx-auto mt-10 flex max-w-[1400px] snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mt-16 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-6 lg:px-8">
                     {HERO.map((photo, i) => (
                         <Link key={photo.slug} to={products && !products.some((p) => p.slug === photo.slug) ? "/shop" : `/products/${photo.slug}`}
-                            className="group relative w-[78%] shrink-0 snap-center overflow-hidden bg-sand sm:w-auto">
+                            className="group relative isolate w-[78%] shrink-0 snap-center overflow-hidden rounded-card bg-sand sm:w-auto">
                             <img src={sized(photo.src, 800)} srcSet={srcSet(photo.src, [400, 600, 800, 1200])}
                                 sizes="(min-width: 640px) 33vw, 78vw" alt={`${photo.name}, worn outdoors`}
                                 loading={i === 0 ? "eager" : "lazy"} fetchPriority={i === 0 ? "high" : "auto"}
@@ -115,7 +115,7 @@ function Home() {
                 <Container className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
                     <img src={sized(STORY_PHOTO, 900)} srcSet={srcSet(STORY_PHOTO, [450, 700, 900, 1200])}
                         sizes="(min-width: 1024px) 45vw, 100vw" alt="The Olive Aura co-ord set" loading="lazy"
-                        className="aspect-[4/5] w-full bg-sand object-cover" />
+                        className="aspect-[4/5] w-full rounded-card bg-sand object-cover" />
                     <div className="lg:max-w-md">
                         <p className={eyebrowClass}>Our story</p>
                         <h2 className={`mt-3 ${sectionTitleClass}`}>A small label from {business.city.split(",")[0]}</h2>

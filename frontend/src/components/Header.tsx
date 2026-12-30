@@ -6,9 +6,9 @@ import { getGuestCart } from "../lib/guestCart"
 import { countOf, noteCart, onCartChange } from "../lib/cartCount"
 import type { InCart } from "../lib/cartCount"
 import { capsLinkClass, containerClass } from "../lib/styles"
-import { shipping } from "../lib/business"
 import { BagIcon, CloseIcon, MenuIcon, UserIcon } from "./icons"
 import { Logo } from "./Logo"
+import OfferBar from "./OfferBar"
 import { Modal } from "./ui"
 
 // The same list every time until the saved cart changes, as React needs.
@@ -80,11 +80,7 @@ function Header() {
 
     return (
         <>
-            {!onAdminPage && (
-                <aside aria-label="Offer" className="bg-ink px-4 py-2 text-center text-[11px] tracking-[0.14em] text-ivory uppercase">
-                    Free shipping across India on {shipping.freeFromItems}+ items
-                </aside>
-            )}
+            {!onAdminPage && <OfferBar />}
 
             <header className="sticky top-0 z-40 border-b border-stone bg-ivory/95 backdrop-blur">
                 <div className={`${containerClass} grid h-16 grid-cols-[1fr_auto_1fr] items-center sm:h-20`}>
@@ -133,7 +129,7 @@ function Header() {
 
             {menuOpen && (
                 <MenuDialog onClose={() => setMenuOpen(false)}>
-                    <nav className="absolute inset-y-0 left-0 flex w-[82%] max-w-xs flex-col bg-ivory px-6 py-5 shadow-xl">
+                    <nav className="absolute inset-y-0 left-0 flex w-[82%] max-w-xs flex-col rounded-r-card bg-ivory px-6 py-5 shadow-xl">
                         <div className="mb-8 flex items-center justify-between">
                             <Logo size="menu" />
                             <button type="button" className="-mr-3 flex size-11 items-center justify-center" aria-label="Close menu" onClick={() => setMenuOpen(false)}>

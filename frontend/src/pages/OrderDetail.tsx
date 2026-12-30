@@ -115,8 +115,8 @@ function OrderDetail() {
                                 {order.items.map((item) => (
                                     <li key={item.id} className="flex gap-4 py-3 first:pt-0">
                                         {item.image
-                                            ? <img src={sized(item.image, 160)} alt={item.productName} className="aspect-[2/3] w-16 shrink-0 bg-sand object-cover" />
-                                            : <div className="aspect-[2/3] w-16 shrink-0 bg-sand" />}
+                                            ? <img src={sized(item.image, 160)} alt={item.productName} className="aspect-[2/3] w-16 shrink-0 rounded-box bg-sand object-cover" />
+                                            : <div className="aspect-[2/3] w-16 shrink-0 rounded-box bg-sand" />}
                                         <p className="flex-1">
                                             <Link to={`/products/${item.slug}`} className="font-serif text-lg leading-snug hover:text-plum">{item.productName}</Link><br />
                                             <span className="text-muted">Size {item.size} × {item.quantity}</span>
@@ -159,7 +159,7 @@ function OrderDetail() {
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
     return (
-        <section className="border border-stone bg-white p-5 text-sm leading-relaxed sm:p-6">
+        <section className="rounded-card border border-stone bg-white p-5 text-sm leading-relaxed sm:p-6">
             <h2 className="mb-4 text-2xl">{title}</h2>
             {children}
         </section>

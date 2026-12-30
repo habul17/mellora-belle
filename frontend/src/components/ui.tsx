@@ -39,7 +39,7 @@ export function Notice({ tone = "info", children, className = "" }:
     { tone?: keyof typeof NOTICE_TONES; children: ReactNode; className?: string }) {
     return (
         <div role={tone === "error" ? "alert" : "status"}
-            className={`border px-4 py-3 text-sm leading-relaxed ${NOTICE_TONES[tone]} ${className}`}>
+            className={`rounded-box border px-4 py-3 text-sm leading-relaxed ${NOTICE_TONES[tone]} ${className}`}>
             {children}
         </div>
     );
@@ -88,7 +88,7 @@ export function PageHeader({ eyebrow, title, children }: { eyebrow?: string; tit
 }
 
 export function Skeleton({ className = "" }: { className?: string }) {
-    return <div aria-hidden="true" className={`animate-pulse bg-stone/60 ${className}`} />;
+    return <div aria-hidden="true" className={`animate-pulse rounded-box bg-stone/60 ${className}`} />;
 }
 
 export function Spinner({ className = "" }: { className?: string }) {

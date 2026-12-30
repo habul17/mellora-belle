@@ -13,10 +13,10 @@ const LINKS = [
 // The admin pages' own menu. All six fit across a phone, on two rows.
 function AdminNav() {
     return (
-        <div className="mb-6 grid grid-cols-3 border-t border-l border-stone bg-white sm:grid-cols-6">
+        <div className="mb-6 grid grid-cols-3 gap-px overflow-hidden rounded-card border border-stone bg-stone sm:grid-cols-6">
             {LINKS.map((link) => (
                 <NavLink key={link.to} to={link.to} end style={({ isActive }) => (isActive ? { fontWeight: 600 } : undefined)}
-                    className={({ isActive }) => `flex h-11 items-center justify-center border-r border-b border-stone text-ink no-underline ${isActive ? "bg-plum-soft text-plum" : "hover:bg-sand"}`}>
+                    className={({ isActive }) => `flex h-11 items-center justify-center text-ink -outline-offset-2 no-underline ${isActive ? "bg-plum-soft text-plum" : "bg-white hover:bg-sand"}`}>
                     {link.label}
                 </NavLink>
             ))}

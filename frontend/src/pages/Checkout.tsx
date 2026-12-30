@@ -394,7 +394,7 @@ function Checkout() {
 
                     <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-16">
                         <div className="space-y-6">
-                            <section className="border border-stone bg-white p-6">
+                            <section className="rounded-card border border-stone bg-white p-6">
                                 <div className="flex items-start justify-between gap-4">
                                     <h2 className="text-2xl">Delivering to</h2>
                                     <button type="button" onClick={() => { setOrder(null); setMessage(""); }} disabled={paying}
@@ -423,7 +423,7 @@ function Checkout() {
                             </p>
                         </div>
 
-                        <aside className="h-fit bg-sand p-6 sm:p-8 lg:sticky lg:top-28">
+                        <aside className="h-fit rounded-card bg-sand p-6 sm:p-8 lg:sticky lg:top-28">
                             {summary}
                             <div ref={payButton} className="mt-6">
                                 {payInView && payError}
@@ -510,7 +510,7 @@ function Checkout() {
                         </div>
                     </form>
 
-                    <aside className="h-fit bg-sand p-6 sm:p-8 lg:sticky lg:top-28">{summary}</aside>
+                    <aside className="h-fit rounded-card bg-sand p-6 sm:p-8 lg:sticky lg:top-28">{summary}</aside>
                 </div>
             </Container>
         </>
@@ -566,8 +566,8 @@ function OrderSummary({ lines, sums: { subtotal, offer, shippingCost, total } }:
                     <li key={line.id} className="flex gap-3 text-sm">
                         <div className="relative shrink-0">
                             {line.image
-                                ? <img src={sized(line.image, 160)} alt="" className="aspect-[2/3] w-14 bg-stone object-cover" />
-                                : <div className="aspect-[2/3] w-14 bg-stone" />}
+                                ? <img src={sized(line.image, 160)} alt="" className="aspect-[2/3] w-14 rounded-tag bg-stone object-cover" />
+                                : <div className="aspect-[2/3] w-14 rounded-tag bg-stone" />}
                             <span className="absolute -top-2 -right-2 flex size-5 items-center justify-center rounded-full bg-plum text-[10px] font-medium text-ivory">
                                 {line.quantity}
                             </span>

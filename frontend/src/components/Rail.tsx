@@ -290,7 +290,7 @@ function Pieces({ pieces }: { pieces: Piece[] }) {
 function Left({ product }: { product: Product }) {
     const left = product.variants.reduce((sum, v) => sum + Math.max(0, v.stockQuantity), 0);
     if (left > LAST_FEW) return null;
-    return <span className="rail-tag bg-ink px-2 py-1 text-[11px] leading-none font-medium whitespace-nowrap text-ivory" aria-hidden="true">Only {left} left</span>;
+    return <span className="rail-tag rounded-tag bg-ink px-2 py-1 text-[11px] leading-none font-medium whitespace-nowrap text-ivory" aria-hidden="true">Only {left} left</span>;
 }
 
 // The hangers while the clothes are on their way.

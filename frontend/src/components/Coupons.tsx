@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import type { FormEvent } from "react"
 import { Link, useLocation } from "react-router-dom"
 import { useInCart } from "../lib/cartCount"
@@ -61,8 +61,8 @@ export function CodeBox({ lines, products, offers }: { lines: OfferLine[]; produ
             <div className="flex">
                 <input autoFocus aria-label="Coupon code" placeholder="Coupon code" value={typed} maxLength={30} enterKeyHint="done"
                     autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false}
-                    onChange={(e) => { setTyped(e.target.value); setCode(""); }} className={`min-w-0 flex-1 ${inputClass}`} />
-                <Button type="submit" className="shrink-0" disabled={!cleanCode(typed)}>Apply</Button>
+                    onChange={(e) => { setTyped(e.target.value); setCode(""); }} className={`min-w-0 flex-1 rounded-r-none ${inputClass}`} />
+                <Button type="submit" className="shrink-0 rounded-l-none" disabled={!cleanCode(typed)}>Apply</Button>
             </div>
             <p role="status" className={`text-sm ${answer ? `mt-2 ${ANSWER_TONES[answer.tone]}` : ""}`}>{answer?.text}</p>
         </form>
@@ -84,7 +84,7 @@ function CouponList({ products, offers, onClose }: { products: Product[]; offers
     return (
         <Modal label="Coupons" onClose={onClose}>
             {/* From the bottom on phones, in the middle on wide screens. */}
-            <div data-coupons className="absolute inset-x-0 bottom-0 flex max-h-[88dvh] flex-col bg-ivory sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:w-[30rem] sm:-translate-1/2">
+            <div data-coupons className="absolute inset-x-0 bottom-0 flex max-h-[88dvh] flex-col rounded-t-card bg-ivory sm:rounded-card sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:w-[30rem] sm:-translate-1/2">
                 <div className="flex items-center justify-between border-b border-stone py-2 pr-2 pl-5 sm:pl-6">
                     <h2 className="text-2xl">Coupons</h2>
                     <button type="button" onClick={onClose} aria-label="Close" className="flex size-11 items-center justify-center transition-colors hover:text-plum"><CloseIcon /></button>
@@ -94,7 +94,7 @@ function CouponList({ products, offers, onClose }: { products: Product[]; offers
                     <p className="text-sm leading-relaxed text-muted">The biggest one you qualify for applies by itself.</p>
                     <ul className="mt-4 space-y-3">
                         {coupons.map(({ offer, missing, state }) => (
-                            <li key={offer.id} data-coupon={offer.id} className={`flex border bg-white ${STATE_STYLES[state].card}`}>
+                            <li key={offer.id} data-coupon={offer.id} className={`flex overflow-hidden rounded-box border bg-white ${STATE_STYLES[state].card}`}>
                                 <p className={`flex w-24 shrink-0 flex-col items-center justify-center border-r border-dashed font-serif text-2xl leading-none lining-nums ${STATE_STYLES[state].amount}`}>
                                     {formatPrice(offer.discount)}
                                     <span className="mt-1.5 font-sans text-[11px] tracking-[0.14em] uppercase">off</span>
@@ -108,7 +108,7 @@ function CouponList({ products, offers, onClose }: { products: Product[]; offers
                                             {openCategories(products, lines).map(({ id, name }) => {
                                                 const have = lines.some((line) => line.categoryId === id);
                                                 return (
-                                                    <li key={id} className={`inline-flex items-center gap-1 px-2 py-1 text-xs ${have ? "bg-olive-soft text-olive" : "bg-sand text-muted"}`}>
+                                                    <li key={id} className={`inline-flex items-center gap-1 rounded-tag px-2 py-1 text-xs ${have ? "bg-olive-soft text-olive" : "bg-sand text-muted"}`}>
                                                         {have && <CheckIcon width={12} height={12} strokeWidth={2.2} />}{name}{have && <span className="sr-only"> (in your cart)</span>}
                                                     </li>
                                                 );
@@ -149,6 +149,7 @@ function Card({ pathname }: { pathname: string }) {
     const lines = useOfferLines(products);
     const [closed, setClosed] = useState(() => closedCoupons.read()?.keys ?? "");
     const [open, setOpen] = useState(false);
+    const [shrunk, setShrunk] = useState("");
 
     const now = bestOffer(lines, offers);
     const next = offerNudge(lines, possibleOffers(offers, products, lines));
@@ -156,6 +157,15 @@ function Card({ pathname }: { pathname: string }) {
     const key = `[${now?.id ?? ""}>${next?.offer.id ?? ""}]`;
     const applied = now && (next ? `${now.code} applied` : `${now.code} applied, ${formatPrice(now.discount)} off`);
     const text = lines.length === 0 ? null : next ? nudgeText(next, notInCart(products, lines)) : applied;
+
+    // It's been read once they scroll on. A change in the cart brings it back.
+    useEffect(() => {
+        const from = window.scrollY;
+        const onScroll = () => { if (Math.abs(window.scrollY - from) > 150) setShrunk(key); };
+        window.addEventListener("scroll", onScroll, { passive: true });
+        return () => window.removeEventListener("scroll", onScroll);
+    }, [key]);
+    const small = shrunk === key;
 
     function close() {
         closedCoupons.save({ keys: closed + key });
@@ -165,7 +175,12 @@ function Card({ pathname }: { pathname: string }) {
     return (
         <>
             {text && !closed.includes(key) && (
-                <aside data-coupon-card aria-label="Coupons" className="coupon-card fixed z-20 flex items-center bg-plum text-ivory">
+                <aside data-coupon-card data-small={small || undefined} aria-label="Coupons" className="coupon-card fixed z-20 flex items-center rounded-card bg-plum text-ivory">
+                    {small ? (
+                        <button type="button" onClick={() => setOpen(true)} className="flex min-h-11 items-center gap-2 px-3 text-sm -outline-offset-4 focus-visible:outline-ivory">
+                            <CouponIcon width={18} height={18} className="shrink-0 text-gold" />Coupons
+                        </button>
+                    ) : <>
                     <button type="button" onClick={() => setOpen(true)} className="group flex min-w-0 flex-1 items-center gap-2.5 py-2.5 pl-3.5 text-left -outline-offset-4 focus-visible:outline-ivory">
                         <CouponIcon className="shrink-0 text-gold" />
                         <span className="min-w-0 text-sm leading-snug min-[380px]:text-[15px]">
@@ -179,6 +194,7 @@ function Card({ pathname }: { pathname: string }) {
                     <button type="button" onClick={close} aria-label="Close" className="flex size-11 shrink-0 items-center justify-center text-ivory/80 -outline-offset-4 transition-colors hover:text-ivory focus-visible:outline-ivory">
                         <CloseIcon width={18} height={18} />
                     </button>
+                    </>}
                     {/* Said out loud when it changes; a button's words aren't. */}
                     <p role="status" className="sr-only">{next && applied ? `${applied}. ${text}` : text}</p>
                 </aside>

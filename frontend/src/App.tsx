@@ -40,7 +40,7 @@ function App() {
 
   return (
     <div className="flex min-h-svh flex-col">
-      <a href="#content" className="sr-only z-50 bg-ink px-4 py-3 text-ivory focus:not-sr-only focus:fixed focus:top-2 focus:left-2">Skip to the page</a>
+      <a href="#content" className="sr-only z-50 rounded-box bg-ink px-4 py-3 text-ivory focus:not-sr-only focus:fixed focus:top-2 focus:left-2">Skip to the page</a>
       <ScrollToTop />
       <Header />
       {/* Every page's content. A page that crashes keeps the header and

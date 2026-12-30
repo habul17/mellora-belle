@@ -213,7 +213,7 @@ function ProductDetail() {
                                         <button key={variant.id} type="button" disabled={out} aria-pressed={isSelected}
                                             onClick={() => { setSelectedVariantId(variant.id); setMessage(null); }}
                                             aria-label={out ? `${variant.size}, sold out` : variant.size}
-                                            className={`h-12 border text-sm transition-colors ${isSelected
+                                            className={`h-12 rounded-box border text-sm transition-colors ${isSelected
                                                 ? "border-ink bg-ink text-ivory"
                                                 : out
                                                     ? "cursor-not-allowed border-stone text-muted/60 line-through"
@@ -406,7 +406,7 @@ function SizeChartButton({ text, name, className = "" }: { text: string; name: s
             {/* A click on the dark backdrop lands on the dialog itself and closes it. */}
             <dialog ref={dialog} aria-labelledby="size-chart-title"
                 onClick={(e) => { if (e.target === e.currentTarget) dialog.current?.close(); }}
-                className="m-auto w-[min(32rem,calc(100%-2rem))] bg-ivory p-0 text-ink backdrop:bg-ink/40">
+                className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-card bg-ivory p-0 text-ink backdrop:bg-ink/40">
                 <div className="p-6">
                     <div className="flex items-start justify-between gap-4">
                         <h2 id="size-chart-title" className="text-2xl">Size chart</h2>
@@ -459,7 +459,7 @@ function Gallery({ images, name }: { images: string[]; name: string }) {
         if (el) setIndex(Math.round(el.scrollLeft / el.clientWidth));
     }
 
-    if (images.length === 0) return <div className="aspect-[2/3] bg-sand" />;
+    if (images.length === 0) return <div className="aspect-[2/3] rounded-card bg-sand" />;
 
     return (
         <div className="-mx-4 sm:mx-0 lg:grid lg:grid-cols-[72px_minmax(0,1fr)] lg:gap-4">
@@ -468,7 +468,7 @@ function Gallery({ images, name }: { images: string[]; name: string }) {
                     {images.map((src, i) => (
                         <button key={src} type="button" onClick={() => show(i)} aria-label={`Photo ${i + 1}`}
                             aria-current={i === index}
-                            className={`border transition-opacity ${i === index ? "border-ink" : "border-transparent opacity-60 hover:opacity-100"}`}>
+                            className={`overflow-hidden rounded-box border transition-opacity ${i === index ? "border-ink" : "border-transparent opacity-60 hover:opacity-100"}`}>
                             <img src={sized(src, 150)} alt="" className="aspect-[2/3] w-full object-cover" />
                         </button>
                     ))}
@@ -477,7 +477,7 @@ function Gallery({ images, name }: { images: string[]; name: string }) {
 
             <div className="relative">
                 <div ref={track} onScroll={handleScroll} tabIndex={0} role="group" aria-label={`Photos of ${name}`}
-                    className="flex snap-x snap-mandatory overflow-x-auto bg-sand [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    className="flex snap-x snap-mandatory overflow-x-auto bg-sand sm:rounded-card [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                     {images.map((src, i) => (
                         <img key={src} src={sized(src, 900)} srcSet={srcSet(src, [500, 700, 900, 1200, 1600])}
                             sizes="(min-width: 1024px) 50vw, 100vw" alt={`${name}, photo ${i + 1} of ${images.length}`}
@@ -488,14 +488,14 @@ function Gallery({ images, name }: { images: string[]; name: string }) {
                 </div>
 
                 <button type="button" onClick={openZoom} aria-label="See this photo larger"
-                    className="absolute top-3 right-3 flex size-11 items-center justify-center bg-ivory/85 transition-colors hover:bg-ivory">
+                    className="absolute top-3 right-3 flex size-11 items-center justify-center rounded-full bg-ivory/85 transition-colors hover:bg-ivory">
                     <ZoomIcon />
                 </button>
                 <dialog ref={zoom} aria-label={`${name}, large photo`} onClose={() => setZooming(false)}
                     className="m-0 h-dvh max-h-none w-screen max-w-none bg-ivory p-0">
                     {zooming && <ZoomedPhoto src={images[index]!} alt={`${name}, photo ${index + 1} of ${images.length}`} />}
                     <button type="button" onClick={() => zoom.current?.close()} aria-label="Close the large photo"
-                        className="fixed top-3 right-3 flex size-11 items-center justify-center bg-ivory/90 hover:bg-ivory">
+                        className="fixed top-3 right-3 flex size-11 items-center justify-center rounded-full bg-ivory/90 hover:bg-ivory">
                         <CloseIcon />
                     </button>
                 </dialog>
@@ -503,11 +503,11 @@ function Gallery({ images, name }: { images: string[]; name: string }) {
                 {images.length > 1 && (
                     <>
                         <button type="button" onClick={() => show(index - 1)} disabled={index === 0} aria-label="Previous photo"
-                            className="absolute top-1/2 left-3 hidden size-10 -translate-y-1/2 items-center justify-center bg-ivory/85 transition-opacity hover:bg-ivory disabled:opacity-0 sm:flex">
+                            className="absolute top-1/2 left-3 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full bg-ivory/85 transition-opacity hover:bg-ivory disabled:opacity-0 sm:flex">
                             <ChevronLeft />
                         </button>
                         <button type="button" onClick={() => show(index + 1)} disabled={index === images.length - 1} aria-label="Next photo"
-                            className="absolute top-1/2 right-3 hidden size-10 -translate-y-1/2 items-center justify-center bg-ivory/85 transition-opacity hover:bg-ivory disabled:opacity-0 sm:flex">
+                            className="absolute top-1/2 right-3 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full bg-ivory/85 transition-opacity hover:bg-ivory disabled:opacity-0 sm:flex">
                             <ChevronRight />
                         </button>
                         <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-1.5 lg:hidden" aria-hidden="true">
