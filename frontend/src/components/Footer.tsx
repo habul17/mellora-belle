@@ -11,7 +11,7 @@ function Footer() {
                     <Link to="/" className="inline-block"><Logo size="footer" /></Link>
                     <p className="mt-4 font-serif text-xl text-plum italic">{business.tagline}</p>
                     <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted">
-                        Designer kurthis and co-ord sets from {business.city}, shipped across India.
+                        Kurthis, co-ord sets and tops from {business.city}, shipped across India.
                     </p>
                 </div>
 

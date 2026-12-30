@@ -2,7 +2,7 @@ import { useEffect } from "react"
 
 const SITE_NAME = "Mellora Belle";
 const SITE_URL = "https://www.mellorabelle.com";
-const DEFAULT_TITLE = "Mellora Belle | Designer kurthis and co-ord sets";
+const DEFAULT_TITLE = "Mellora Belle | Kurthis, co-ord sets and tops";
 const DEFAULT_DESCRIPTION = document.querySelector<HTMLMetaElement>('meta[name="description"]')?.content ?? "";
 
 // One tag in the page's head, added the first time it's needed.

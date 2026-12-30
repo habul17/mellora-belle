@@ -20,10 +20,10 @@ const SHOP_PHOTO = "https://res.cloudinary.com/ozdnlp8w/image/upload/v1787977479
 // Without a product (a mistyped link, or the database is off): the shop itself.
 export function previewHtml(product: PreviewProduct | null) {
     const url = siteUrl() + (product ? `/products/${encodeURIComponent(product.slug)}` : "/");
-    const title = product ? `${product.name} | ₹${product.basePrice.toLocaleString("en-IN")}` : `${store.name} | Designer kurthis and co-ord sets`;
+    const title = product ? `${product.name} | ₹${product.basePrice.toLocaleString("en-IN")}` : `${store.name} | Kurthis, co-ord sets and tops`;
     const text = product
         ? product.description.replace(/\s+/g, " ").trim().slice(0, 160)
-        : "Bold floral prints, shipped across India. Free shipping on 3 or more items.";
+        : "Bold prints, shipped across India. Free shipping on 3 or more items.";
     const image = previewImage(product?.images[0] ?? SHOP_PHOTO);
     const [t, d, i, u] = [title, text, image, url].map(escapeHtml);
 

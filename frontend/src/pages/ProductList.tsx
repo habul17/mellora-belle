@@ -72,7 +72,7 @@ function ProductList() {
         <>
             <Container className={pageTopClass}>
                 <PageHeader eyebrow="Mellora Belle" title="Shop all">
-                    <p>Designer kurthis and co-ord sets in bold floral prints.</p>
+                    <p>Kurthis, co-ord sets and tops in bold prints.</p>
                 </PageHeader>
 
                 <div className="mb-8 flex flex-col gap-3 border-y border-stone py-4 sm:flex-row sm:items-center sm:justify-between">

@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom"
 import { ButtonLink, Container, ErrorState, SlowHint } from "../components/ui"
 import { ProductGrid, ProductGridSkeleton } from "../components/ProductCard"
+import { Categories } from "../components/Categories"
 import { OffersSection } from "../components/Offers"
 import { Rail } from "../components/Rail"
 import { ErrorBoundary } from "../components/ErrorBoundary"
@@ -44,8 +45,8 @@ function Home() {
                         Designed to <em className="text-plum">bloom</em>
                     </h1>
                     <p className="mx-auto mt-5 max-w-xl leading-relaxed text-muted sm:text-lg">
-                        Designer kurthis and co-ord sets in bold floral prints, made for long days
-                        and easy evenings. Shipped across India from {business.city.split(",")[0]}.
+                        Kurthis, co-ord sets and tops in bold prints, made for long days and
+                        easy evenings. Shipped across India from {business.city.split(",")[0]}.
                     </p>
                     <ButtonLink to="/shop" className="mt-8">Shop the collection</ButtonLink>
                 </Container>
@@ -68,6 +69,10 @@ function Home() {
             </section>
 
             {!error && <ErrorBoundary quiet><Rail products={products} /></ErrorBoundary>}
+
+            {!error && <Categories products={products} shown={HERO.map((photo) => photo.slug)} />}
+
+            {products && <OffersSection offers={possibleOffers(offers, products)} />}
 
             <section className="pt-16 sm:pt-24">
                 <Container>
@@ -92,7 +97,7 @@ function Home() {
                 </Container>
             </section>
 
-            {products && <OffersSection offers={possibleOffers(offers, products)} />}
+            <ReelsSection />
 
             {/* Deep plum with the logo's gold, centred, with a thin gold line
                 between columns (two by two on phones, four in a row on wide screens). */}
@@ -108,8 +113,6 @@ function Home() {
                     ))}
                 </Container>
             </section>
-
-            <ReelsSection />
 
             <section className="pt-20 sm:pt-28">
                 <Container className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
