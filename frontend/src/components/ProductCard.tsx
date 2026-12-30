@@ -22,7 +22,7 @@ export function ProductGridSkeleton({ count = 3 }: { count?: number }) {
         <div className={GRID}>
             {Array.from({ length: count }, (_, i) => (
                 <div key={i}>
-                    <Skeleton className="aspect-[2/3]" />
+                    <Skeleton className="aspect-[3/4]" />
                     <Skeleton className="mt-4 h-5 w-3/4" />
                     <Skeleton className="mt-2 h-4 w-1/3" />
                     <Skeleton className="mt-2 h-3 w-1/4" />
@@ -41,16 +41,16 @@ function ProductCard({ product, eager }: { product: Product; eager: boolean }) {
 
     return (
         <Link to={`/products/${product.slug}`} className="group block">
-            <div className="relative isolate aspect-[2/3] overflow-hidden rounded-card bg-sand">
+            <div className="relative isolate aspect-[3/4] overflow-hidden rounded-card bg-sand">
                 {first && (
                     <img src={sized(first, 600)} srcSet={srcSet(first, [300, 450, 600, 900])} sizes={SIZES}
                         alt={product.name} loading={eager ? "eager" : "lazy"}
-                        className="absolute inset-0 size-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" />
+                        className="absolute inset-0 size-full object-cover object-[50%_30%] transition-transform duration-700 group-hover:scale-[1.03]" />
                 )}
                 {second && (
                     <img src={sized(second, 600)} srcSet={srcSet(second, [300, 450, 600, 900])} sizes={SIZES}
                         alt="" aria-hidden="true" loading="lazy"
-                        className="absolute inset-0 hidden size-full object-cover opacity-0 transition-opacity duration-500 group-hover:opacity-100 sm:block" />
+                        className="absolute inset-0 hidden size-full object-cover object-[50%_30%] opacity-0 transition-opacity duration-500 group-hover:opacity-100 sm:block" />
                 )}
                 {(soldOut || off > 0) && (
                     <span className={`absolute top-3 left-3 ${badgeClass} ${soldOut ? "bg-ink text-ivory" : "bg-ivory text-plum"}`}>

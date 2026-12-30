@@ -6,13 +6,14 @@ import { OffersSection } from "../components/Offers"
 import { Rail } from "../components/Rail"
 import { ErrorBoundary } from "../components/ErrorBoundary"
 import { ReelsSection } from "../components/Reels"
-import { ChatIcon, ChevronRight, LockIcon, ReturnIcon, TruckIcon } from "../components/icons"
+import { ChatIcon, LockIcon, ReturnIcon, TruckIcon } from "../components/icons"
 import { possibleOffers } from "../lib/offers"
+import type { Product } from "../lib/products"
 import { useProducts } from "../lib/useProducts"
 import { usePageTitle } from "../lib/usePageTitle"
 import { sized, srcSet } from "../lib/images"
 import { business, shipping } from "../lib/business"
-import { badgeClass, capsLinkClass, eyebrowClass, sectionTitleClass } from "../lib/styles"
+import { badgeClass, eyebrowClass, sectionTitleClass } from "../lib/styles"
 
 // Hardcoded on purpose (Phase 9): the hero shows before the server answers,
 // which matters when the free server is waking up. Each photo opens its
@@ -31,6 +32,14 @@ const PROMISES = [
     { Icon: LockIcon, title: "Secure payment", text: "UPI, cards and netbanking through Razorpay." },
     { Icon: ChatIcon, title: "Here to help", text: "Email or call us, and a real person answers." },
 ];
+
+// The rail already shows every piece, so here it's a few: the ones that aren't
+// among the big photos come first.
+const FEATURED = 6;
+function featured(products: Product[]) {
+    const atTop = (product: Product) => Number(HERO.some((photo) => photo.slug === product.slug));
+    return [...products].sort((a, b) => atTop(a) - atTop(b)).slice(0, FEATURED);
+}
 
 function Home() {
     usePageTitle(null);
@@ -52,7 +61,7 @@ function Home() {
                 </Container>
 
                 {/* Phones swipe through the three; wider screens see them side by side. */}
-                <div className="mx-auto mt-10 flex max-w-[1400px] snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mt-16 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-6 lg:px-8">
+                <div className="mx-auto mt-10 flex max-w-6xl snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mt-16 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-6 lg:px-8">
                     {HERO.map((photo, i) => (
                         <Link key={photo.slug} to={products && !products.some((p) => p.slug === photo.slug) ? "/shop" : `/products/${photo.slug}`}
                             className="group relative isolate w-[78%] shrink-0 snap-center overflow-hidden rounded-card bg-sand sm:w-auto">
@@ -76,18 +85,20 @@ function Home() {
 
             <section className="pt-16 sm:pt-24">
                 <Container>
-                    <div className="mb-8 flex items-end justify-between gap-4">
-                        <div>
-                            <p className={eyebrowClass}>Shop</p>
-                            <h2 className={`mt-3 ${sectionTitleClass}`}>The collection</h2>
-                        </div>
-                        <Link to="/shop" className={`-mb-2 shrink-0 ${capsLinkClass}`}>
-                            View all <ChevronRight width={14} height={14} />
-                        </Link>
+                    <div className="mb-8 text-center">
+                        <p className={eyebrowClass}>Shop</p>
+                        <h2 className={`mt-3 ${sectionTitleClass}`}>The collection</h2>
                     </div>
 
                     {error ? <ErrorState message={error} /> : products ? (
-                        <ProductGrid products={products} />
+                        <>
+                            <ProductGrid products={featured(products)} eager={false} />
+                            <p className="mt-12 text-center">
+                                <ButtonLink to="/shop" variant="secondary">
+                                    {products.length > FEATURED ? `View all ${products.length} pieces` : "Shop the collection"}
+                                </ButtonLink>
+                            </p>
+                        </>
                     ) : (
                         <>
                             <ProductGridSkeleton />

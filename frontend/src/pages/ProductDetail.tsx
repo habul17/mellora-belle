@@ -483,7 +483,7 @@ function Gallery({ images, name }: { images: string[]; name: string }) {
                             sizes="(min-width: 1024px) 50vw, 100vw" alt={`${name}, photo ${i + 1} of ${images.length}`}
                             onClick={openZoom}
                             loading={i === 0 ? "eager" : "lazy"} fetchPriority={i === 0 ? "high" : "auto"}
-                            className="aspect-[4/5] w-full shrink-0 cursor-zoom-in snap-center object-cover object-[50%_20%] sm:aspect-[2/3]" />
+                            className="aspect-[4/5] w-full shrink-0 cursor-zoom-in snap-center object-cover object-[50%_20%] sm:aspect-[3/4]" />
                     ))}
                 </div>
 
@@ -556,7 +556,7 @@ function ProductSkeleton() {
         <Container className="pt-2 sm:pt-6">
             <Skeleton className="mt-3.5 mb-[1.125rem] h-4 w-40 sm:mb-[1.625rem]" />
             <div className="grid gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-14">
-                <Skeleton className="-mx-4 aspect-[4/5] sm:mx-0 sm:aspect-[2/3] lg:ml-[88px]" />
+                <Skeleton className="-mx-4 aspect-[4/5] sm:mx-0 sm:aspect-[3/4] lg:ml-[88px]" />
                 <div>
                     <Skeleton className="h-3 w-28" />
                     <Skeleton className="mt-4 h-10 w-4/5" />
