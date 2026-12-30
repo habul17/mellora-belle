@@ -158,7 +158,8 @@ function Card({ pathname }: { pathname: string }) {
     const applied = now && (next ? `${now.code} applied` : `${now.code} applied, ${formatPrice(now.discount)} off`);
     const text = lines.length === 0 ? null : next ? nudgeText(next, notInCart(products, lines)) : applied;
 
-    // It's been read once they scroll on. A change in the cart brings it back.
+    // Once they scroll on, it's one slim line with the same offer. A change in the
+    // cart brings back the whole card.
     useEffect(() => {
         const from = window.scrollY;
         const onScroll = () => { if (Math.abs(window.scrollY - from) > 150) setShrunk(key); };
@@ -177,8 +178,8 @@ function Card({ pathname }: { pathname: string }) {
             {text && !closed.includes(key) && (
                 <aside data-coupon-card data-small={small || undefined} aria-label="Coupons" className="coupon-card fixed z-20 flex items-center rounded-card bg-plum text-ivory">
                     {small ? (
-                        <button type="button" onClick={() => setOpen(true)} className="flex min-h-11 items-center gap-2 px-3 text-sm -outline-offset-4 focus-visible:outline-ivory">
-                            <CouponIcon width={18} height={18} className="shrink-0 text-gold" />Coupons
+                        <button type="button" onClick={() => setOpen(true)} className="flex min-h-11 items-center gap-2.5 px-4 py-1.5 text-left text-sm leading-snug -outline-offset-4 focus-visible:outline-ivory min-[380px]:text-[15px]">
+                            <CouponIcon width={18} height={18} className="shrink-0 text-gold" />{text}
                         </button>
                     ) : <>
                     <button type="button" onClick={() => setOpen(true)} className="group flex min-w-0 flex-1 items-center gap-2.5 py-2.5 pl-3.5 text-left -outline-offset-4 focus-visible:outline-ivory">

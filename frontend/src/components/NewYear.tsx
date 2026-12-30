@@ -31,11 +31,10 @@ const SKY = [
     { place: "-left-1 top-[16.5rem] w-14 max-[374px]:hidden sm:left-[14%] sm:w-20 xl:left-[21%] xl:top-3 xl:w-24", lines: 12, wait: 1700 },
 ];
 
-// The night sky behind the top of the home page. It ends partway down the big
-// photos, so they rise out of it.
+// The night sky behind the top of the home page.
 export function NewYearSky() {
     return (
-        <div data-sky data-seen="true" aria-hidden="true" className="fireworks pointer-events-none absolute inset-x-0 top-0 bottom-40 -z-10 overflow-hidden bg-plum-dark sm:bottom-48">
+        <div data-sky data-seen="true" aria-hidden="true" className="fireworks pointer-events-none absolute inset-0 -z-10 overflow-hidden bg-plum-dark">
             {SKY.map(({ place, lines, wait }) => (
                 <svg key={wait} viewBox="0 0 100 100" className={`absolute ${place}`}>
                     <Firework x={50} y={50} reach={43} lines={lines} wait={wait} />

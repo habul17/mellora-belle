@@ -156,14 +156,13 @@
 @keyframes coupon-in {
     from { opacity: 0; translate: 0 1.5rem; }
 }
-/* Once the page is scrolled: a small tag in the corner, clear of the buttons in
-   the middle. */
-.coupon-card[data-small] { inset-inline: 0.75rem auto; margin-inline: 0; }
+/* Once the page is scrolled: one slim line, as wide as its words. */
+.coupon-card[data-small] { width: fit-content; }
 #root:has(.coupon-card) footer { padding-bottom: 7rem; }
 /* What the keyboard moves to isn't left underneath. */
 html:has(.coupon-card) { scroll-padding-bottom: 7rem; }
 @media (width >= 64rem) {
-    .coupon-card, .coupon-card[data-small] { inset-inline: 1.5rem auto; bottom: 1.5rem; }
+    .coupon-card { inset-inline: 1.5rem auto; margin-inline: 0; bottom: 1.5rem; }
 }
 @media (width < 64rem) {
     #root:has([data-buy-bar]) .coupon-card { bottom: calc(5.25rem + env(safe-area-inset-bottom)); }

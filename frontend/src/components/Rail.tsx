@@ -37,9 +37,9 @@ const smooth = (): ScrollBehavior => calm() ? "auto" : "smooth";
 // finger. null: the products are still loading, so the hangers are empty.
 export function Rail({ products }: { products: Product[] | null }) {
     const pieces = products?.flatMap((product) => {
-        const frames = isSoldOut(product) ? null : modelOf(product);
-        return frames ? [{ product, frames }] : [];
-    }) ?? null;
+        const model = isSoldOut(product) ? null : modelOf(product);
+        return model ? [{ product, frames: model.frames, place: model.place }] : [];
+    }).sort((a, b) => a.place - b.place) ?? null;
     if (pieces && pieces.length < FEWEST) return null;
 
     return (

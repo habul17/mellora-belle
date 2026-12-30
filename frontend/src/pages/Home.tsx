@@ -22,9 +22,9 @@ import { badgeClass, eyebrowClass, goldEyebrowClass, sectionTitleClass } from ".
 // product, or the shop once that product is gone.
 const PHOTO = "https://res.cloudinary.com/ozdnlp8w/image/upload";
 const HERO = [
-    { src: `${PHOTO}/v1787977479/IMG_6654.jpg`, name: "Midnight Bloom", slug: "midnight-bloom-designer-kurthi" },
-    { src: `${PHOTO}/v1787977551/IMG_6514.jpg`, name: "Ocean Bloom", slug: "ocean-bloom-designer-kurthi" },
-    { src: `${PHOTO}/v1787977601/IMG_6701.jpg`, name: "Olive Aura", slug: "olive-aura-co-ordset" },
+    { src: `${PHOTO}/v1792355057/WhatsApp_Image_2026-10-19_at_01.53.37.jpg`, name: "Pink Bloom", slug: "pink-bloom-co-ord-set" },
+    { src: `${PHOTO}/v1787977557/IMG_6520.jpg`, name: "Ocean Bloom", slug: "ocean-bloom-designer-kurthi" },
+    { src: `${PHOTO}/v1787977607/IMG_6713.jpg`, name: "Olive Aura", slug: "olive-aura-co-ordset" },
 ];
 const STORY_PHOTO = `${PHOTO}/v1787977591/IMG_6692.jpg`;
 
@@ -43,13 +43,21 @@ function featured(products: Product[]) {
     return [...products].sort((a, b) => atTop(a) - atTop(b)).slice(0, FEATURED);
 }
 
+// A weak signal can lose a photo. These are the first thing anyone sees, so each
+// gets a second try.
+function tryAgain(photo: HTMLImageElement) {
+    if (photo.dataset.again) return;
+    photo.dataset.again = "true";
+    setTimeout(() => { photo.srcset = `${photo.srcset}`; }, 1000);
+}
+
 function Home() {
     usePageTitle(null);
     const { products, offers, error } = useProducts();
 
     return (
         <>
-            <section className="relative isolate pt-10 sm:pt-16">
+            <section className={`relative isolate pt-10 sm:pt-16 ${isGreeting ? "pb-8 sm:pb-16" : ""}`}>
                 {isGreeting && <NewYearSky />}
                 <Container className={`text-center ${isGreeting ? "text-ivory" : ""}`}>
                     <p className={isGreeting ? goldEyebrowClass : eyebrowClass}>{isGreeting ? "Happy New Year" : "The first collection"}</p>
@@ -70,8 +78,9 @@ function Home() {
                             className={`group relative isolate w-[78%] shrink-0 snap-center overflow-hidden rounded-card bg-sand sm:w-auto ${isGreeting ? "focus-visible:outline-gold" : ""}`}>
                             <img src={sized(photo.src, 800)} srcSet={srcSet(photo.src, [400, 600, 800, 1200])}
                                 sizes="(min-width: 640px) 33vw, 78vw" alt={`${photo.name}, worn outdoors`}
+                                onError={(e) => tryAgain(e.currentTarget)}
                                 loading={i === 0 ? "eager" : "lazy"} fetchPriority={i === 0 ? "high" : "auto"}
-                                className="aspect-[3/4] w-full object-cover object-top transition-transform duration-700 group-hover:scale-[1.03]" />
+                                className="aspect-[3/4] w-full object-cover object-[50%_55%] transition-transform duration-700 group-hover:scale-[1.03]" />
                             <span className={`absolute bottom-3 left-3 bg-ivory ${badgeClass}`}>
                                 {photo.name}
                             </span>
