@@ -2,6 +2,8 @@ import { Link } from "react-router-dom"
 import { ButtonLink, Container, ErrorState, SlowHint } from "../components/ui"
 import { ProductGrid, ProductGridSkeleton } from "../components/ProductCard"
 import { OffersSection } from "../components/Offers"
+import { Rail } from "../components/Rail"
+import { ErrorBoundary } from "../components/ErrorBoundary"
 import { ReelsSection } from "../components/Reels"
 import { ChatIcon, ChevronRight, LockIcon, ReturnIcon, TruckIcon } from "../components/icons"
 import { possibleOffers } from "../lib/offers"
@@ -64,6 +66,8 @@ function Home() {
                     ))}
                 </div>
             </section>
+
+            {!error && <ErrorBoundary quiet><Rail products={products} /></ErrorBoundary>}
 
             <section className="pt-16 sm:pt-24">
                 <Container>

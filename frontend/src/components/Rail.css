@@ -1,0 +1,107 @@
+/* The clothes rail on the home page. Every piece takes one slot and stays in
+   it; only transforms move, so sliding is smooth on small phones.
+   --turn (set by Rail.tsx): 0 is turned to the front, 1 is side-on.
+   --aside-by: how far it has moved out of the way, -1 (left) to 1 (right).
+   --cm is one centimetre of a real dress, so they hang as long as they are. */
+.rail {
+    --cm: 3px;
+    --slot: 70px;
+    --front: 200px;
+    --drop: 414px;
+    --aside: 72px;
+}
+@media (width >= 64rem) {
+    .rail {
+        --cm: 4px;
+        --slot: 122px;
+        --front: 268px;
+        --drop: 550px;
+        --aside: 76px;
+    }
+}
+
+.rail-bar {
+    position: absolute;
+    inset-inline: 0;
+    top: 18px;
+    height: 5px;
+    background: linear-gradient(#f3e2bd, #d6ad63 35%, #a67c35 80%, #8a6427);
+    box-shadow: 0 5px 8px -3px rgb(29 26 27 / 0.3);
+}
+
+/* Half a screen of room at both ends, so the first and last can reach the middle. */
+.rail-slide {
+    position: relative;
+    display: flex;
+    overflow: auto hidden;
+    scrollbar-width: none;
+    scroll-snap-type: x mandatory;
+}
+.rail-slide::-webkit-scrollbar { display: none; }
+.rail-piece {
+    position: relative;
+    flex: 0 0 var(--slot);
+    height: var(--drop);
+    scroll-snap-align: center;
+    /* A piece moved aside hangs over the next one's place, and is the one to tap. */
+    pointer-events: none;
+}
+.rail-piece:first-child { margin-left: calc(50% - var(--slot) / 2); }
+.rail-piece:last-child { margin-right: calc(50% - var(--slot) / 2); }
+
+/* With a mouse the rail starts full from edge to edge and only slides when
+   there's more to see. */
+@media (hover: hover) and (pointer: fine) {
+    .rail-slide { scroll-snap-type: none; cursor: grab; }
+    .rail-slide:active { cursor: grabbing; }
+    .rail-piece:first-child { margin-left: auto; }
+    .rail-piece:last-child { margin-right: auto; }
+    .rail-slide::before, .rail-slide::after { content: ""; flex: 0 0 calc(var(--front) / 2); }
+}
+
+.rail-piece[data-open] { z-index: 1; }
+
+/* The two views of a piece stand at a right angle, on one hook: turning it
+   shows one and hides the other. */
+.rail-hang {
+    position: absolute;
+    inset: 0;
+    pointer-events: auto;
+    /* Here and not on the piece: where a slide stops is worked out from the
+       pieces, so those have to stay put. */
+    transform: translateX(calc(var(--aside-by, 1) * var(--aside)));
+}
+.rail-turn {
+    position: absolute;
+    inset: 0;
+    transform-origin: 50% 20px;
+}
+/* Every picture is 84 cm across, with the hook in the middle. */
+.rail-turn canvas {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    height: auto;
+    width: calc(var(--cm) * 84);
+    max-width: none;
+    translate: -50%;
+    pointer-events: none;
+}
+.rail-tag {
+    position: absolute;
+    top: 24%;
+    left: 50%;
+    translate: -50%;
+    rotate: -3deg;
+    opacity: var(--turn, 1);
+}
+
+/* Cloth keeps moving for a moment after it's turned. */
+.rail-piece[data-open] .rail-turn { animation: rail-sway 1300ms ease-out; }
+@keyframes rail-sway {
+    0% { rotate: 0deg; }
+    22% { rotate: 1.8deg; }
+    48% { rotate: -1.1deg; }
+    74% { rotate: 0.5deg; }
+    100% { rotate: 0deg; }
+}
