@@ -31,7 +31,9 @@ export async function loadProduct(slug: string): Promise<Product | null> {
     return products.find((product) => product.slug === slug) ?? fetchProduct(slug);
 }
 
-export function useProducts() {
+// `again`: when this changes, look for a newer list (for something that stays
+// on screen from page to page).
+export function useProducts(again = "") {
     const [catalog, setCatalog] = useState(latest);
     const [error, setError] = useState<string | null>(null);
     const [down, setDown] = useState(false);
@@ -50,7 +52,7 @@ export function useProducts() {
                 }
             });
         return () => { live = false; };
-    }, []);
+    }, [again]);
 
     return { products: catalog?.products ?? null, offers: catalog?.offers ?? [], error, down };
 }

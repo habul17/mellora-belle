@@ -24,7 +24,7 @@ export function DeliveryCheck() {
                     <span className="mt-2 block">
                         {cost === null ? "Sorry, we don't deliver to this pincode yet." : (
                             <>
-                                <span className="text-ink">{state && `${state}: `}{formatPrice(cost)} for one item, free for {shipping.freeFromItems} or more.</span>
+                                <span className="text-ink">{state && `${state}: `}{formatPrice(cost)} for {shipping.paidItems}, free for {shipping.freeFromItems} or more.</span>
                                 {" "}Dispatched within {shipping.dispatchDays}, then usually {shipping.deliveryDays} to reach you.
                             </>
                         )}

@@ -35,6 +35,9 @@ export const codeSentTo = keep<{ email: string }>("codeSentTo", 10);
 // or a look at another page, doesn't lose what was typed.
 export const productForm = keep<{ id: string; draft: object; opened: object }>("productForm", 24 * 60);
 
+// The coupon cards closed so far (components/Coupons.tsx).
+export const closedCoupons = keep<{ keys: string }>("closedCoupons", 24 * 60);
+
 // The address being typed at checkout, and whose it is: the phone may be shared.
 // filledState: the state filled in from the pincode, if it was.
 export const addressDraft = keep<{ userId: string; address: object; filledState: string }>("addressDraft", 24 * 60);

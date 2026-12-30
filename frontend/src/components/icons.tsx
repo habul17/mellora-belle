@@ -28,6 +28,9 @@ export const ChevronLeft = (p: SVGProps<SVGSVGElement>) => (
 export const ChevronRight = (p: SVGProps<SVGSVGElement>) => (
     <Icon {...p}><path d="m9 5 7 7-7 7" /></Icon>
 );
+export const CouponIcon = (p: SVGProps<SVGSVGElement>) => (
+    <Icon {...p}><path d="M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4V6Z" /><path d="m9.5 14.5 5-5" /><path d="M9.8 9.8h.01M14.2 14.2h.01" strokeWidth={2} /></Icon>
+);
 export const TruckIcon = (p: SVGProps<SVGSVGElement>) => (
     <Icon {...p}><path d="M3 6h11v10H3zM14 10h4l3 3v3h-7" /><circle cx="7" cy="17.5" r="1.5" /><circle cx="17" cy="17.5" r="1.5" /></Icon>
 );

@@ -548,7 +548,7 @@ function Steps({ current }: { current: 1 | 2 }) {
 function sumsOf(lines: SummaryLine[], offers: Offer[], order: Order | null, pincode: string) {
     const subtotal = order?.subtotal ?? lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
     const offer = order
-        ? order.discount > 0 ? { name: order.offerName, discount: order.discount } : null
+        ? order.discount > 0 ? { code: order.offerName, discount: order.discount } : null
         : bestOffer(lines, offers);
     // Null until a pincode says what shipping costs.
     const shippingCost = order ? order.shippingCost : shippingEstimate(pincode, lines.reduce((sum, line) => sum + line.quantity, 0));
@@ -587,7 +587,7 @@ function OrderSummary({ lines, sums: { subtotal, offer, shippingCost, total } }:
                 </div>
                 {offer && (
                     <div className="flex justify-between gap-4 text-plum">
-                        <dt>Combo offer: {offer.name}</dt>
+                        <dt>Coupon: {offer.code}</dt>
                         <dd className="shrink-0">−{formatPrice(offer.discount)}</dd>
                     </div>
                 )}

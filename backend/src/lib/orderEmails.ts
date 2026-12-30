@@ -68,7 +68,7 @@ function itemsTable(order: EmailOrder) {
                 <td style="padding:8px 0 4px;text-align:right">${rupees(order.subtotal)}</td>
             </tr>
             ${order.discount ? `<tr>
-                <td style="padding:4px 12px 4px 0">Combo offer: ${escapeHtml(order.offerName ?? "")}</td>
+                <td style="padding:4px 12px 4px 0">Coupon: ${escapeHtml(order.offerName ?? "")}</td>
                 <td style="padding:4px 0;text-align:right">−${rupees(order.discount)}</td>
             </tr>` : ""}
             <tr>

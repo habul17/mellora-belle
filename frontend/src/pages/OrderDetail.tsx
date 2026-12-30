@@ -127,7 +127,7 @@ function OrderDetail() {
                             </ul>
                             <dl className="mt-3 space-y-2 border-t border-stone pt-4">
                                 <div className="flex justify-between"><dt>Subtotal</dt><dd>{formatPrice(order.subtotal)}</dd></div>
-                                {order.discount > 0 && <div className="flex justify-between gap-4 text-plum"><dt>Combo offer: {order.offerName}</dt><dd className="shrink-0">−{formatPrice(order.discount)}</dd></div>}
+                                {order.discount > 0 && <div className="flex justify-between gap-4 text-plum"><dt>Coupon: {order.offerName}</dt><dd className="shrink-0">−{formatPrice(order.discount)}</dd></div>}
                                 <div className="flex justify-between"><dt>Shipping</dt><dd>{order.shippingCost ? formatPrice(order.shippingCost) : "Free"}</dd></div>
                                 <div className="flex justify-between border-t border-stone pt-2 font-medium"><dt>{order.paidAt || order.refundNeeded || order.refundedAt ? "Total paid" : "Total"}</dt><dd>{formatPrice(order.totalAmount)}</dd></div>
                             </dl>

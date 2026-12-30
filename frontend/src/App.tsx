@@ -22,6 +22,7 @@ import Footer from "./components/Footer"
 import ScrollToTop from "./components/ScrollToTop"
 import PageViewTracker from "./components/PageViewTracker"
 import { ErrorBoundary } from "./components/ErrorBoundary"
+import { CouponCard } from "./components/Coupons"
 import { PageLoading } from "./components/ui"
 
 // Only the owner opens these, so shoppers' phones don't download them.
@@ -76,6 +77,7 @@ function App() {
         </Suspense>
         </ErrorBoundary>
       </main>
+      <ErrorBoundary quiet><CouponCard /></ErrorBoundary>
       {!onAdminPage && <Footer />}
       <PageViewTracker />
     </div>

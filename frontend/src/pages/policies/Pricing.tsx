@@ -28,7 +28,8 @@ function Pricing() {
                 <h2>What you pay</h2>
                 <p>
                     You pay the product price plus shipping. Orders of {shipping.freeFromItems} or
-                    more items ship free; for a single item, shipping depends on your pincode
+                    more items ship free; for {shipping.paidItems}, you pay one shipping charge that
+                    depends on your pincode
                     (see <Link to="/shipping">Shipping &amp; Delivery</Link>).
                     Your checkout page shows the full total before you pay. There are no hidden
                     charges.
@@ -40,13 +41,13 @@ function Pricing() {
             </section>
 
             <section>
-                <h2>Combo offers</h2>
+                <h2>Coupons</h2>
                 <p>
-                    When a combo offer is running, it's shown on the home page and the saving
-                    comes off in your cart automatically. Each order gets one offer, the biggest
-                    it qualifies for, and it can't be combined with any other discount. Offers
-                    depend on stock and can change or end at any time; you always pay the total
-                    shown at checkout.
+                    When a coupon is running, it's shown on the home page and in your cart. It
+                    applies by itself, and you can type its code too. Each order gets one coupon, the
+                    biggest it qualifies for, and it can't be combined with any other discount.
+                    Coupons depend on stock and can change or end at any time; you always pay the
+                    total shown at checkout.
                 </p>
             </section>
 

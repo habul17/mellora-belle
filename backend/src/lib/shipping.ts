@@ -8,11 +8,11 @@ export function isServiceablePincode(pincode: string) {
     return SERVICEABLE_FIRST_DIGITS.includes(pincode.charAt(0));
 }
 
-// What the customer pays for shipping, in rupees, per order. A single item
-// pays about what the courier charges to get it there: parcels ship from
-// Coimbatore, so Tamil Nadu is cheapest, and the North-East, Sikkim, Jammu &
-// Kashmir and Ladakh cost the most. Two or more items ship free. Change the
-// numbers here; the Shipping policy page shows them from
+// What the customer pays for shipping, in rupees: one charge per order, about
+// what the courier takes for a single item. Parcels ship from Coimbatore, so
+// Tamil Nadu is cheapest, and the North-East, Sikkim, Jammu & Kashmir and
+// Ladakh cost the most. Two items pay the same as one; three or more ship free
+// (the owner's offer sheet). Change the numbers here; the site shows them from
 // frontend/src/lib/business.ts, which must match.
 export const SHIPPING_RATES = {
     tamilNadu: 89,
@@ -20,7 +20,7 @@ export const SHIPPING_RATES = {
     remote: 149,
 };
 
-export const FREE_SHIPPING_FROM_ITEMS = 2;
+export const FREE_SHIPPING_FROM_ITEMS = 3;
 
 export type ShippingZone = keyof typeof SHIPPING_RATES;
 

@@ -5,7 +5,7 @@ import { getGuestCart, updateGuestCartItem, removeFromGuestCart } from "../lib/g
 import { getToken, authFetch, failureMessage, sessionEnded } from "../lib/api"
 import { mergeLeftovers } from "../lib/account"
 import { announceCartChange } from "../lib/cartCount"
-import { bestOffer, offerNudge, possibleOffers } from "../lib/offers"
+import { bestOffer, notInCart, nudgeText, offerNudge, possibleOffers } from "../lib/offers"
 import { loadCatalog, useProducts } from "../lib/useProducts"
 import type { Product, Variant } from "../lib/products"
 import { MAX_PER_ITEM } from "../lib/guestCart"
@@ -17,6 +17,7 @@ import { useInView } from "../lib/useInView"
 import { usePageTitle } from "../lib/usePageTitle"
 import { Button, ButtonLink, Container, EmptyState, ErrorState, Notice, PageHeader, PageLoading } from "../components/ui"
 import { BagIcon } from "../components/icons"
+import { AllCoupons, CodeBox } from "../components/Coupons"
 import { MergeNotice } from "../components/MergeNotice"
 import { Suggestions } from "../components/Suggestions"
 
@@ -212,7 +213,11 @@ function Cart() {
     // others like it, so the cart never promises more than checkout gives.
     const offerLines = lines.map((line) => ({ ...line, categoryId: line.categoryId ?? "" }));
     const offer = bestOffer(offerLines, offers);
-    const nudge = offerNudge(offerLines, possibleOffers(offers, products ?? []));
+    const next = offerNudge(offerLines, possibleOffers(offers, products ?? [], offerLines));
+    const toFreeShipping = shipping.freeFromItems - itemCount;
+    const nudge = next ? `${nudgeText(next, notInCart(products ?? [], offerLines))}.`
+        : freeShipping ? null : `Add ${toFreeShipping} more ${toFreeShipping === 1 ? "item" : "items"} for free shipping.`;
+    const toPay = subtotal - (offer?.discount ?? 0);
     const blocked = lines.some((line) => line.problem);
     const shippingFrom = formatPrice(Math.min(...Object.values(shipping.rates)));
 
@@ -287,7 +292,7 @@ function Cart() {
                             </div>
                             {offer && (
                                 <div className="flex justify-between gap-4 text-plum">
-                                    <dt>Combo offer: {offer.name}</dt>
+                                    <dt>Coupon applied: {offer.code}</dt>
                                     <dd className="shrink-0">−{formatPrice(offer.discount)}</dd>
                                 </div>
                             )}
@@ -302,24 +307,28 @@ function Cart() {
                                     <dd>From {shippingFrom}</dd>
                                 </div>
                             )}
-                            {freeShipping && (
+                            {(freeShipping || offer) && (
                                 <div className="flex justify-between border-t border-stone pt-3 text-base font-medium">
-                                    <dt>Total</dt>
-                                    <dd>{formatPrice(subtotal - (offer?.discount ?? 0))}</dd>
+                                    <dt>{freeShipping ? "Total" : "Total before shipping"}</dt>
+                                    <dd>{formatPrice(toPay)}</dd>
                                 </div>
                             )}
                         </dl>
-                        {(nudge || !freeShipping) && (
+                        {nudge && (
                             <p className="mt-4 bg-plum-soft px-3 py-2.5 text-sm text-plum">
-                                {!nudge ? "Add one more item for free shipping." : freeShipping ? nudge : `${nudge} Shipping becomes free too.`}
-                                {/* With one item, there are pieces to add just below. */}
+                                {nudge}
+                                {/* Until shipping is free, there are pieces to add just below. */}
                                 {freeShipping && <> <Link to="/shop" className={`whitespace-nowrap ${linkClass}`}>Add more</Link></>}
                             </p>
                         )}
-                        <p className="mt-4 border-t border-stone pt-4 text-xs leading-relaxed text-muted">
+                        <div className="mt-1 flex flex-wrap justify-between gap-x-4">
+                            <AllCoupons products={products} offers={offers} className={`min-h-11 text-sm ${linkClass}`} />
+                            <CodeBox lines={offerLines} products={products} offers={offers} />
+                        </div>
+                        <p className="mt-3 border-t border-stone pt-4 text-xs leading-relaxed text-muted">
                             {freeShipping
                                 ? `Free shipping on orders of ${shipping.freeFromItems} or more items.`
-                                : `For a single item, shipping is ${formatPrice(shipping.rates.tamilNadu)} in Tamil Nadu and ${formatPrice(shipping.rates.restOfIndia)} for most of India.`}
+                                : `For ${shipping.paidItems}, the whole order ships for ${formatPrice(shipping.rates.tamilNadu)} in Tamil Nadu and ${formatPrice(shipping.rates.restOfIndia)} for most of India.`}
                         </p>
                         {blocked ? (
                             <>
@@ -340,7 +349,7 @@ function Cart() {
 
                 {/* Only until shipping is free: after that nothing competes with Checkout. */}
                 {!freeShipping && !blocked && products && (
-                    <Suggestions title="Add one more, ship free" products={products}
+                    <Suggestions title={next ? `Add ${next.items} more, save ${formatPrice(next.offer.discount)}` : `Add ${toFreeShipping} more, ship free`} products={products}
                         beside={products.filter((p) => lines.some((line) => line.slug === p.slug))} />
                 )}
             </Container>
@@ -349,7 +358,7 @@ function Cart() {
             {!checkoutInView && !blocked && (
                 <div data-buy-bar className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-4 border-t border-stone bg-ivory px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden">
                     <p className="shrink-0 leading-tight">
-                        {formatPrice(subtotal - (offer?.discount ?? 0))}
+                        {formatPrice(toPay)}
                         <span className="block text-xs text-muted">{freeShipping ? "Free shipping" : `Plus shipping from ${shippingFrom}`}</span>
                     </p>
                     <ButtonLink to="/checkout" className="flex-1">Checkout</ButtonLink>

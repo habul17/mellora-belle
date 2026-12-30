@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { ButtonHTMLAttributes, ReactNode } from "react"
 import { Link } from "react-router-dom"
 import { buttonClass, container, eyebrowClass, linkClass, pageTitleClass } from "../lib/styles"
@@ -47,6 +47,33 @@ export function Notice({ tone = "info", children, className = "" }:
 
 export function Container({ children, width, className = "" }: { children: ReactNode; width?: keyof typeof WIDTHS; className?: string }) {
     return <div className={`${container(width)} ${className}`}>{children}</div>;
+}
+
+// Something over the whole page: mount it to open it. The browser keeps the
+// keyboard inside an open dialog, closes it with Esc and hands the focus back
+// afterwards.
+export function Modal({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
+    const dialog = useRef<HTMLDialogElement>(null);
+
+    useLayoutEffect(() => {
+        const d = dialog.current!;
+        d.showModal();
+        // The page behind it stays still.
+        document.body.style.overflow = "hidden";
+        return () => {
+            d.close();
+            document.body.style.overflow = "";
+        };
+    }, []);
+
+    return (
+        // A tap on the dark area lands on the dialog itself and closes it.
+        <dialog ref={dialog} aria-label={label} onCancel={(e) => { e.preventDefault(); onClose(); }}
+            onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+            className="m-0 h-dvh max-h-none w-full max-w-none bg-transparent p-0 text-ink backdrop:bg-ink/40">
+            {children}
+        </dialog>
+    );
 }
 
 // The heading block at the top of most pages.

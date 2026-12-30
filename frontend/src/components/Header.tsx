@@ -1,21 +1,35 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
 import type { ReactNode } from "react"
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom"
 import { getToken, isAdmin, logOut, authFetchQuiet } from "../lib/api"
 import { getGuestCart } from "../lib/guestCart"
-import { noteCount, onCartChange } from "../lib/cartCount"
+import { countOf, noteCart, onCartChange } from "../lib/cartCount"
+import type { InCart } from "../lib/cartCount"
 import { capsLinkClass, containerClass } from "../lib/styles"
 import { shipping } from "../lib/business"
 import { BagIcon, CloseIcon, MenuIcon, UserIcon } from "./icons"
 import { Logo } from "./Logo"
+import { Modal } from "./ui"
 
-const guestCartCount = () => getGuestCart().reduce((sum, item) => sum + item.quantity, 0);
+// The same list every time until the saved cart changes, as React needs.
+let savedText: string | null = null;
+let savedItems: InCart[] = [];
+function guestItems() {
+    const text = localStorage.getItem("guestCart");
+    if (text !== savedText) {
+        savedText = text;
+        savedItems = getGuestCart();
+    }
+    return savedItems;
+}
 
-// Guests: counted from the browser. Logged in: asked from the server, again
+const NONE: InCart[] = [];
+
+// Guests: read from the browser. Logged in: asked from the server, again
 // whenever something announces a cart change.
-function useCartCount(loggedIn: boolean) {
-    const guestCount = useSyncExternalStore(onCartChange, guestCartCount);
-    const [serverCount, setServerCount] = useState<number | null>(null);
+function useCart(loggedIn: boolean) {
+    const saved = useSyncExternalStore(onCartChange, guestItems);
+    const [fromServer, setFromServer] = useState<InCart[] | null>(null);
 
     useEffect(() => {
         if (!loggedIn) return;
@@ -23,9 +37,7 @@ function useCartCount(loggedIn: boolean) {
 
         const load = () => authFetchQuiet("/cart")
             .then((data) => {
-                if (live && data?.cart) {
-                    setServerCount(data.cart.items.reduce((sum: number, item: { quantity: number }) => sum + item.quantity, 0));
-                }
+                if (live && data?.cart) setFromServer(data.cart.items);
             })
             .catch(() => { /* the count just stays as it was */ });
 
@@ -34,7 +46,7 @@ function useCartCount(loggedIn: boolean) {
         return () => { live = false; stop(); };
     }, [loggedIn]);
 
-    return loggedIn ? serverCount ?? 0 : guestCount;
+    return loggedIn ? fromServer ?? NONE : saved;
 }
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
@@ -48,8 +60,9 @@ function Header() {
     const loggedIn = getToken() !== null;
     const admin = loggedIn && isAdmin();
     const onAdminPage = location.pathname.startsWith("/admin");
-    const count = useCartCount(loggedIn);
-    useEffect(() => noteCount(count), [count]);
+    const cart = useCart(loggedIn);
+    const count = countOf(cart);
+    useEffect(() => noteCart(cart), [cart]);
     const [menuOpen, setMenuOpen] = useState(false);
     const [menuKey, setMenuKey] = useState(location.key);
 
@@ -147,22 +160,8 @@ function Header() {
     );
 }
 
-// The phone menu over the page. The browser keeps the keyboard inside an open
-// dialog, closes it with Esc and hands the focus back afterwards.
+// The phone menu over the page.
 function MenuDialog({ onClose, children }: { onClose: () => void; children: ReactNode }) {
-    const dialog = useRef<HTMLDialogElement>(null);
-
-    useLayoutEffect(() => {
-        const d = dialog.current!;
-        d.showModal();
-        // The page behind the menu stays still.
-        document.body.style.overflow = "hidden";
-        return () => {
-            d.close();
-            document.body.style.overflow = "";
-        };
-    }, []);
-
     // A tablet turned sideways shows the full header instead.
     useEffect(() => {
         const wide = window.matchMedia("(min-width: 1024px)");
@@ -170,14 +169,7 @@ function MenuDialog({ onClose, children }: { onClose: () => void; children: Reac
         return () => wide.removeEventListener("change", onClose);
     });
 
-    return (
-        // A tap on the dark area lands on the dialog itself and closes it.
-        <dialog ref={dialog} aria-label="Menu" onCancel={(e) => { e.preventDefault(); onClose(); }}
-            onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-            className="m-0 h-dvh max-h-none w-full max-w-none bg-transparent p-0 text-ink backdrop:bg-ink/40">
-            {children}
-        </dialog>
-    );
+    return <Modal label="Menu" onClose={onClose}>{children}</Modal>;
 }
 
 export default Header

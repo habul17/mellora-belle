@@ -9,6 +9,7 @@ import type { Product } from "../lib/products"
 import { useInView } from "../lib/useInView"
 import { loadProduct, seenProduct, useProducts } from "../lib/useProducts"
 import { offerLine, possibleOffers } from "../lib/offers"
+import { AllCoupons } from "../components/Coupons"
 import { DeliveryCheck } from "../components/DeliveryCheck"
 import { Suggestions } from "../components/Suggestions"
 import { formatPrice, percentOff } from "../lib/format"
@@ -24,6 +25,10 @@ import { CareList, DetailsTable, SizeChartTable } from "../components/ProductInf
 // "Only 2 left" shows at this stock level or below.
 const LOW_STOCK = 3;
 
+// Under the Add to cart button, for "Added to your cart", View cart and the
+// floating coupon card: with less than this free, the bar has the button.
+const ROOM_FOR_COUPONS = 220;
+
 function ProductDetail() {
     const { slug } = useParams();
 
@@ -35,9 +40,10 @@ function ProductDetail() {
     const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
     const [adding, setAdding] = useState(false);
     const { products, offers } = useProducts();
-    const sizes = useRef<HTMLFieldSetElement>(null);
+    const coupons = possibleOffers(offers, products ?? []);
+    const said = useRef<HTMLDivElement>(null);
     const addButton = useRef<HTMLDivElement>(null);
-    const buttonInView = useInView(addButton, product);
+    const buttonInView = useInView(addButton, product, coupons.length > 0 ? ROOM_FOR_COUPONS : 0);
     const inCart = useCounted();
 
     // Moving to another product starts over: nothing selected, no old message.
@@ -67,6 +73,12 @@ function ProductDetail() {
         return () => { live = false; };
     }, [slug]);
 
+    // "Please choose a size", or why it can't be added, comes up by the sizes:
+    // go there if the button that was tapped is the one in the bar.
+    useEffect(() => {
+        if (message?.tone === "error") said.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }, [message]);
+
     if (error) return <ErrorState message={error} />;
     if (product === undefined) return <ProductSkeleton />;
     if (product === null) {
@@ -92,7 +104,6 @@ function ProductDetail() {
         if (!product) return;
         if (!selected) {
             setMessage({ tone: "error", text: "Please choose a size." });
-            if (!buttonInView) sizes.current?.scrollIntoView({ block: "center", behavior: "smooth" });
             return;
         }
 
@@ -142,7 +153,8 @@ function ProductDetail() {
         }
     }
 
-    const saving = offerLine(possibleOffers(offers, products ?? []));
+    const saving = offerLine(coupons);
+    const toFreeShipping = shipping.freeFromItems - (inCart ?? shipping.freeFromItems);
 
     return (
         <>
@@ -176,13 +188,15 @@ function ProductDetail() {
                         <p className="mt-2 text-sm text-muted">
                             Free shipping on {shipping.freeFromItems} or more items.
                         </p>
-                        {saving && !soldOut && <p className="mt-1 text-sm text-plum">{saving}</p>}
+                        {coupons.length > 0 && !soldOut && (
+                            <div className="mt-1 text-sm text-plum">{saving && `${saving} `}<AllCoupons products={products} offers={offers} className={`relative whitespace-nowrap after:absolute after:-inset-x-1 after:-inset-y-3 ${linkClass}`} /></div>
+                        )}
 
                         {colours.length > 0 && (
                             <p className="mt-8 text-sm"><span className="text-muted">Colour:</span> {colours.join(", ")}</p>
                         )}
 
-                        <fieldset ref={sizes} className="mt-5">
+                        <fieldset className="mt-5">
                             {/* Floated, the legend shares its line with the size chart link
                                 (a fieldset otherwise draws its legend apart from the rest). */}
                             <legend className="float-left mb-3 text-sm">
@@ -228,14 +242,18 @@ function ProductDetail() {
                             </Button>
                         </div>
 
-                        {message && (
-                            <Notice tone={message.tone} className="mt-4">
-                                {message.text}
-                                {message.tone === "success" && inCart !== null && inCart < shipping.freeFromItems && (
-                                    <> <Link to="/shop" className={linkClass}>Add one more</Link> and shipping is free.</>
-                                )}
-                            </Notice>
-                        )}
+                        {/* Scrolled to with the sizes above it in sight, and clear of the bar and the card. */}
+                        <div ref={said} className="scroll-mt-88 scroll-mb-52 lg:scroll-mb-6">
+                            {message && (
+                                <Notice tone={message.tone} className="mt-4">
+                                    {message.text}
+                                    {/* With coupons on, the floating card says what to add. */}
+                                    {message.tone === "success" && toFreeShipping > 0 && coupons.length === 0 && (
+                                        <> <Link to="/shop" className={linkClass}>Add {toFreeShipping} more</Link> and shipping is free.</>
+                                    )}
+                                </Notice>
+                            )}
+                        </div>
                         {message?.tone === "success" && <ButtonLink to="/cart" variant="secondary" className="mt-3 w-full">View cart</ButtonLink>}
 
                         <ul className="mt-6 space-y-2 text-sm text-muted">
@@ -271,7 +289,7 @@ function ProductDetail() {
                                 <p>
                                     We dispatch within {shipping.dispatchDays}, and it usually reaches you
                                     within {shipping.deliveryDays} after that. Orders of {shipping.freeFromItems} or
-                                    more items ship free. For a single item, shipping is
+                                    more items ship free. For {shipping.paidItems}, the whole order ships for
                                     {" "}{formatPrice(shipping.rates.tamilNadu)} in Tamil Nadu
                                     and {formatPrice(shipping.rates.restOfIndia)} for most of India.
                                     {" "}<Link to="/shipping" className={linkClass}>Shipping policy</Link>

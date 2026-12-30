@@ -182,6 +182,8 @@ model CartItem {
 model Offer {
   id            String  @id @default(cuid())
   name          String
+  // What customers see and can type: "BELLEDUO". Capital letters and numbers.
+  code          String  @unique
   minItems      Int
   minCategories Int     @default(1)
   discount      Int
@@ -214,7 +216,7 @@ model Order {
   // Rupees. totalAmount = subtotal - discount + shippingCost, and is what
   // Razorpay charges.
   subtotal     Int
-  // Taken off by a combo offer, with the offer's name as it was then.
+  // Taken off by a combo offer, with the offer's code as it was then.
   discount     Int         @default(0)
   offerName    String?
   shippingCost Int         @default(0)

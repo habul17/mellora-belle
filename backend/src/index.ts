@@ -572,6 +572,7 @@ app.patch("/admin/offers/:id", requireAuth, requireAdmin, async (req, res) => {
         const { before, offer } = await updateOffer(id, body);
         await audit((req as any).user.userId, "offer.update", "Offer", id, {
             name: offer.name,
+            code: { from: before.code, to: offer.code },
             discount: { from: before.discount, to: offer.discount },
             isActive: { from: before.isActive, to: offer.isActive },
         });
@@ -979,7 +980,7 @@ app.post("/checkout", requireAuth, checkoutLimit, async (req, res) => {
                     userId,
                     subtotal,
                     discount,
-                    offerName: offer?.name ?? null,
+                    offerName: offer?.code ?? null,
                     shippingCost: shipping,
                     totalAmount: subtotal - discount + shipping,
                     fullName,

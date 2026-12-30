@@ -149,6 +149,9 @@ export const categoryBody = z.object({
 });
 
 export const offerBody = z.object({
+    // Left out, the code stays as it is.
+    code: z.string({ error: "Enter the code" }).trim().toUpperCase()
+        .regex(/^[A-Z0-9]{4,15}$/, "The code must be 4 to 15 letters and numbers, with no spaces").optional(),
     discount: rupees("Enter the amount off in whole rupees").max(5000, "That's a very big discount. Use ₹5,000 or less."),
     isActive: z.boolean({ error: "Choose whether the offer is on" }),
 });

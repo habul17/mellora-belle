@@ -33,12 +33,13 @@ function Shipping() {
                 <h2>Shipping charges</h2>
                 <p>
                     Orders of {shipping.freeFromItems} or more items ship free anywhere we deliver.
-                    For a single item, shipping depends on where you are. We ship from Coimbatore,
-                    so orders within Tamil Nadu cost less.
+                    For {shipping.paidItems}, you pay one shipping charge for the whole order. It
+                    depends on where you are: we ship from Coimbatore, so orders within Tamil Nadu
+                    cost less.
                 </p>
                 <table>
                     <thead>
-                        <tr><th>Delivering to</th><th>1 item</th><th>{shipping.freeFromItems} or more items</th></tr>
+                        <tr><th>Delivering to</th><th>{shipping.paidItems}</th><th>{shipping.freeFromItems} or more items</th></tr>
                     </thead>
                     <tbody>
                         <tr>

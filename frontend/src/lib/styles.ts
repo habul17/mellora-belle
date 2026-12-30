@@ -27,6 +27,9 @@ export const inputClass =
 // and is as tall as the fields around it (index.css draws the arrow).
 export const selectClass = `${inputClass} select-arrow pr-10`;
 
+// A coupon's code, like a cut-out ticket.
+export const codeClass = "inline-block border border-dashed border-plum/50 bg-ivory px-2 py-0.5 font-sans text-xs font-medium tracking-[0.12em] text-plum";
+
 export const linkClass = "underline decoration-muted/60 underline-offset-4 transition-colors hover:decoration-ink";
 
 // A small link that stands on its own: "← All orders", "View all", "Remove".

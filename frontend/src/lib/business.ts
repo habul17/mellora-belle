@@ -18,7 +18,7 @@ export const business = {
         name: "Marteena Jency Vincent",
         designation: "Grievance Officer",
     },
-    policiesUpdated: "10 October 2026",
+    policiesUpdated: "30 December 2026",
     // Shown on every product page: the Consumer Protection (E-Commerce) Rules
     // 2020 ask sellers to state it. Confirmed by the owner, 7 October 2026.
     countryOfOrigin: "India",
@@ -30,16 +30,19 @@ export const business = {
 export const shipping = {
     dispatchDays: "1-2 working days",
     deliveryDays: "3-7 working days",
-    // Rupees per order with a single item; orders of freeFromItems or more
-    // ship free. For display only. Checkout charges SHIPPING_RATES and
+    // Rupees, one charge per order; orders of freeFromItems or more ship free.
+    // For display only. Checkout charges SHIPPING_RATES and
     // FREE_SHIPPING_FROM_ITEMS in backend/src/lib/shipping.ts, so change both
-    // together (and the search description in index.html, which names it).
+    // together (and the descriptions in index.html and backend/src/lib/preview.ts,
+    // which name it).
     rates: {
         tamilNadu: 89,
         restOfIndia: 109,
         remote: 149,
     },
-    freeFromItems: 2,
+    freeFromItems: 3,
+    // The orders that pay: everything below that.
+    paidItems: "1 or 2 items",
 };
 
 export const returns = {

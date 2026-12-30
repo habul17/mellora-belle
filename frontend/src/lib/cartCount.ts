@@ -1,11 +1,14 @@
 import { useSyncExternalStore } from "react"
 
-// The header shows how many items are in the cart. Anything that changes the
-// cart announces it, and the header counts again.
+// The header asks what's in the cart, for its count. Anything that changes the
+// cart announces it, and the header asks again.
 const CART_CHANGED = "mellora:cart-changed";
 
+export type InCart = { variantId: string; quantity: number };
+
 export function announceCartChange() {
-    noteCount(null);
+    counted = null;
+    tellWatchers();
     window.dispatchEvent(new Event(CART_CHANGED));
 }
 
@@ -19,14 +22,20 @@ export function onCartChange(listener: () => void) {
     };
 }
 
-// The number the header last counted, for pages that want it without asking
-// the server again. Null from a change until the header has counted it.
-let counted: number | null = null;
-const watchers = new Set<() => void>();
+export const countOf = (items: InCart[]) => items.reduce((sum, item) => sum + item.quantity, 0);
 
-export function noteCount(count: number | null) {
-    counted = count;
-    watchers.forEach((tell) => tell());
+// What the header last found, for pages that want it without asking the server
+// again. The count is null from a change until the header has counted it; the
+// items stay as they were until then, so nothing showing them blinks.
+let counted: number | null = null;
+let items: InCart[] = [];
+const watchers = new Set<() => void>();
+const tellWatchers = () => watchers.forEach((tell) => tell());
+
+export function noteCart(found: InCart[]) {
+    counted = countOf(found);
+    items = found;
+    tellWatchers();
 }
 
 const watch = (tell: () => void) => {
@@ -35,3 +44,4 @@ const watch = (tell: () => void) => {
 };
 
 export const useCounted = () => useSyncExternalStore(watch, () => counted);
+export const useInCart = () => useSyncExternalStore(watch, () => items);

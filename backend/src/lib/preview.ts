@@ -23,7 +23,7 @@ export function previewHtml(product: PreviewProduct | null) {
     const title = product ? `${product.name} | ₹${product.basePrice.toLocaleString("en-IN")}` : `${store.name} | Designer kurthis and co-ord sets`;
     const text = product
         ? product.description.replace(/\s+/g, " ").trim().slice(0, 160)
-        : "Bold floral prints, shipped across India. Free shipping on 2 or more items.";
+        : "Bold floral prints, shipped across India. Free shipping on 3 or more items.";
     const image = previewImage(product?.images[0] ?? SHOP_PHOTO);
     const [t, d, i, u] = [title, text, image, url].map(escapeHtml);
 

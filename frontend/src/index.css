@@ -108,6 +108,32 @@
     #root:has([data-buy-bar]) footer { padding-bottom: 5rem; }
 }
 
+/* The floating coupon card. On phones it's just above that bar while there is
+   one; on wide screens it's on the left, clear of what's being bought. */
+.coupon-card {
+    inset-inline: 0.75rem;
+    bottom: calc(0.75rem + env(safe-area-inset-bottom));
+    max-width: 27rem;
+    margin-inline: auto;
+    box-shadow: 0 1px 2px rgb(29 26 27 / 0.2), 0 14px 36px -8px rgb(29 26 27 / 0.45);
+    transition: bottom 250ms ease-out;
+    animation: coupon-in 400ms ease-out;
+}
+@keyframes coupon-in {
+    from { opacity: 0; translate: 0 1.5rem; }
+}
+#root:has(.coupon-card) footer { padding-bottom: 7rem; }
+/* What the keyboard moves to isn't left underneath. */
+html:has(.coupon-card) { scroll-padding-bottom: 7rem; }
+@media (width >= 64rem) {
+    .coupon-card { inset-inline: 1.5rem auto; bottom: 1.5rem; }
+}
+@media (width < 64rem) {
+    #root:has([data-buy-bar]) .coupon-card { bottom: calc(5.25rem + env(safe-area-inset-bottom)); }
+    #root:has([data-buy-bar]):has(.coupon-card) footer { padding-bottom: 12rem; }
+    html:has([data-buy-bar]):has(.coupon-card) { scroll-padding-bottom: 12rem; }
+}
+
 /* The admin pages are a tool for one person, mostly on a phone, so they stay
    plain: full-width fields, buttons big enough to tap, one card per thing. */
 @layer components {
