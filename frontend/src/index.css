@@ -95,6 +95,7 @@
 @media (prefers-reduced-motion: reduce) {
     *, ::before, ::after {
         animation-duration: 0.01ms !important;
+        animation-delay: 0s !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
         scroll-behavior: auto !important;
@@ -114,10 +115,31 @@
     #root:has([data-buy-bar]) footer { padding-bottom: 5rem; }
 }
 
-/* The next offer in the bar along the top. */
-.offer-line { animation: offer-in 450ms ease-out; }
-@keyframes offer-in {
-    from { opacity: 0; translate: 0 0.6rem; }
+/* The offers sliding along the top. The track holds the same lines twice, so
+   moving it by half its width lands exactly where it began. */
+.offer-track { animation: offer-slide linear infinite; }
+.offer-bar:hover .offer-track { animation-play-state: paused; }
+@keyframes offer-slide {
+    to { transform: translateX(-50%); }
+}
+
+/* The New Year fireworks: each line draws itself outwards, then its spark lights. */
+.fireworks line {
+    stroke: var(--color-gold);
+    stroke-linecap: round;
+    stroke-dasharray: 1;
+    opacity: 0;
+}
+.fireworks circle { fill: var(--color-gold); opacity: 0; }
+.fireworks[data-seen="true"] line { animation: firework-line 900ms var(--wait) cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.fireworks[data-seen="true"] circle { animation: firework-spark 700ms var(--wait) ease-out both; }
+@keyframes firework-line {
+    from { stroke-dashoffset: 1; opacity: 0; }
+    20% { opacity: 1; }
+    to { stroke-dashoffset: 0; opacity: 1; }
+}
+@keyframes firework-spark {
+    to { opacity: 1; }
 }
 
 /* The floating coupon card. On phones it's just above that bar while there is

@@ -49,7 +49,9 @@ export const sectionTitleClass = "text-3xl leading-tight sm:text-4xl";
 export const pageTopClass = "pt-8 sm:pt-14";
 
 // Small uppercase label above headings and in tables.
-export const eyebrowClass = "text-[11px] font-medium uppercase tracking-[0.22em] text-muted";
+const EYEBROW = "text-[11px] font-medium uppercase tracking-[0.22em]";
+export const eyebrowClass = `${EYEBROW} text-muted`;
+export const goldEyebrowClass = `${EYEBROW} text-gold`; // on dark plum
 
 // How wide a page is. Chosen here, not with an extra max-w class: of two on one
 // element the stylesheet's order decides which wins, not the one written last.

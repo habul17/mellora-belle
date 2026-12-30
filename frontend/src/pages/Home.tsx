@@ -2,6 +2,8 @@ import { Link } from "react-router-dom"
 import { ButtonLink, Container, ErrorState, SlowHint } from "../components/ui"
 import { ProductGrid, ProductGridSkeleton } from "../components/ProductCard"
 import { Categories } from "../components/Categories"
+import { NewYearSky } from "../components/NewYear"
+import { isGreeting } from "../lib/newYear"
 import { OffersSection } from "../components/Offers"
 import { Rail } from "../components/Rail"
 import { ErrorBoundary } from "../components/ErrorBoundary"
@@ -13,7 +15,7 @@ import { useProducts } from "../lib/useProducts"
 import { usePageTitle } from "../lib/usePageTitle"
 import { sized, srcSet } from "../lib/images"
 import { business, shipping } from "../lib/business"
-import { badgeClass, eyebrowClass, sectionTitleClass } from "../lib/styles"
+import { badgeClass, eyebrowClass, goldEyebrowClass, sectionTitleClass } from "../lib/styles"
 
 // Hardcoded on purpose (Phase 9): the hero shows before the server answers,
 // which matters when the free server is waking up. Each photo opens its
@@ -47,24 +49,25 @@ function Home() {
 
     return (
         <>
-            <section className="pt-10 sm:pt-16">
-                <Container className="text-center">
-                    <p className={eyebrowClass}>The first collection</p>
+            <section className="relative isolate pt-10 sm:pt-16">
+                {isGreeting && <NewYearSky />}
+                <Container className={`text-center ${isGreeting ? "text-ivory" : ""}`}>
+                    <p className={isGreeting ? goldEyebrowClass : eyebrowClass}>{isGreeting ? "Happy New Year" : "The first collection"}</p>
                     <h1 className="mx-auto mt-4 max-w-3xl text-5xl leading-[1.05] sm:text-6xl lg:text-7xl">
-                        Designed to <em className="text-plum">bloom</em>
+                        Designed to <em className={isGreeting ? "text-gold" : "text-plum"}>bloom</em>
                     </h1>
-                    <p className="mx-auto mt-5 max-w-xl leading-relaxed text-muted sm:text-lg">
+                    <p className={`mx-auto mt-5 max-w-xl leading-relaxed sm:text-lg ${isGreeting ? "text-ivory/80" : "text-muted"}`}>
                         Kurthis, co-ord sets and tops in bold prints, made for long days and
                         easy evenings. Shipped across India from {business.city.split(",")[0]}.
                     </p>
-                    <ButtonLink to="/shop" className="mt-8">Shop the collection</ButtonLink>
+                    <ButtonLink to="/shop" variant={isGreeting ? "light" : "primary"} className="mt-8 focus-visible:outline-gold">Shop the collection</ButtonLink>
                 </Container>
 
                 {/* Phones swipe through the three; wider screens see them side by side. */}
                 <div className="mx-auto mt-10 flex max-w-6xl snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mt-16 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-6 lg:px-8">
                     {HERO.map((photo, i) => (
                         <Link key={photo.slug} to={products && !products.some((p) => p.slug === photo.slug) ? "/shop" : `/products/${photo.slug}`}
-                            className="group relative isolate w-[78%] shrink-0 snap-center overflow-hidden rounded-card bg-sand sm:w-auto">
+                            className={`group relative isolate w-[78%] shrink-0 snap-center overflow-hidden rounded-card bg-sand sm:w-auto ${isGreeting ? "focus-visible:outline-gold" : ""}`}>
                             <img src={sized(photo.src, 800)} srcSet={srcSet(photo.src, [400, 600, 800, 1200])}
                                 sizes="(min-width: 640px) 33vw, 78vw" alt={`${photo.name}, worn outdoors`}
                                 loading={i === 0 ? "eager" : "lazy"} fetchPriority={i === 0 ? "high" : "auto"}

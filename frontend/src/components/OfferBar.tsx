@@ -1,20 +1,19 @@
-import { useEffect, useState } from "react"
 import { useLocation } from "react-router-dom"
 import { shipping } from "../lib/business"
 import { formatPrice } from "../lib/format"
 import { possibleOffers } from "../lib/offers"
 import { useSeenCatalog } from "../lib/useProducts"
 
-const EACH_MS = 4500;
+// Enough lines to be wider than any screen, so the loop never shows a gap.
+const MIN_ITEMS = 12;
+const SECONDS_EACH = 7;
 
-// The line above the header: free shipping, then each coupon that's on, in
-// turn. It stands still under the mouse, for people who ask for less movement,
-// and while paying.
+// The line above the header: free shipping and each coupon that's on, sliding
+// past in a loop. It stops under the mouse, and stands still for people who ask
+// for less movement and while paying.
 function OfferBar() {
     const { pathname } = useLocation();
     const catalog = useSeenCatalog();
-    const [turn, setTurn] = useState(0);
-    const [held, setHeld] = useState(false);
 
     const lines = [`Free shipping across India on ${shipping.freeFromItems}+ items`];
     if (catalog && pathname !== "/checkout") {
@@ -22,21 +21,24 @@ function OfferBar() {
             lines.push(`Any ${minCategories > 1 ? `${minCategories} categories` : `${minItems} items`}: ${formatPrice(discount)} off · ${code}`);
         }
     }
-    const moving = lines.length > 1 && !held;
+    const loop = Array.from({ length: Math.ceil(MIN_ITEMS / lines.length) }, () => lines).flat();
 
-    useEffect(() => {
-        if (!moving || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-        const timer = setInterval(() => setTurn((now) => now + 1), EACH_MS);
-        return () => clearInterval(timer);
-    }, [moving]);
-
-    const showing = turn % lines.length;
     return (
-        <aside aria-label="Offers" onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)}
-            className="overflow-hidden bg-ink px-4 py-2 text-center text-[11px] tracking-[0.14em] text-ivory uppercase">
-            {/* Screen readers get the whole list, not one that keeps changing. */}
+        <aside aria-label="Offers" className="offer-bar overflow-hidden bg-ink py-2 text-center text-[11px] tracking-[0.14em] text-ivory uppercase">
+            {/* Screen readers get the list once, not the copies that slide past. */}
             <ul className="sr-only">{lines.map((line) => <li key={line}>{line}</li>)}</ul>
-            <p key={showing} data-offer-line aria-hidden="true" className={turn > 0 ? "offer-line" : ""}>{lines[showing]}</p>
+            <p aria-hidden="true" className={lines.length > 1 ? "hidden px-4 motion-reduce:block" : "px-4"}>{lines[0]}</p>
+            {lines.length > 1 && (
+                <div data-offer-track aria-hidden="true" className="offer-track ml-4 flex w-max motion-reduce:hidden"
+                    style={{ animationDuration: `${loop.length * SECONDS_EACH}s` }}>
+                    {[...loop, ...loop].map((line, i) => (
+                        <span key={i} className="flex shrink-0 items-center whitespace-nowrap">
+                            {line}
+                            <span className="mx-8 size-1 rounded-full bg-gold" />
+                        </span>
+                    ))}
+                </div>
+            )}
         </aside>
     );
 }
