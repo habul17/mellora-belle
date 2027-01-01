@@ -7,7 +7,7 @@ import { announceCartChange, useCounted } from "../lib/cartCount"
 import { bySize, isSoldOut } from "../lib/products"
 import type { Product } from "../lib/products"
 import { useInView } from "../lib/useInView"
-import { loadProduct, seenProduct, useProducts } from "../lib/useProducts"
+import { loadProduct, useProducts } from "../lib/useProducts"
 import { offerLine, possibleOffers } from "../lib/offers"
 import { AllCoupons } from "../components/Coupons"
 import { DeliveryCheck } from "../components/DeliveryCheck"
@@ -33,13 +33,15 @@ function ProductDetail() {
     const { slug } = useParams();
 
     // undefined while loading, null when there's no such product.
-    const [product, setProduct] = useState<Product | null | undefined>(() => seenProduct(slug));
+    const [loaded, setLoaded] = useState<Product | null | undefined>();
     const [error, setError] = useState<string | null>(null);
     const [loadedSlug, setLoadedSlug] = useState(slug);
     const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
     const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
     const [adding, setAdding] = useState(false);
     const { products, offers } = useProducts();
+    // Until it has loaded, what the list says about it.
+    const product = loaded === undefined ? products?.find((p) => p.slug === slug) : loaded;
     const coupons = possibleOffers(offers, products ?? []);
     const said = useRef<HTMLDivElement>(null);
     const addButton = useRef<HTMLDivElement>(null);
@@ -49,7 +51,7 @@ function ProductDetail() {
     // Moving to another product starts over: nothing selected, no old message.
     if (loadedSlug !== slug) {
         setLoadedSlug(slug);
-        setProduct(seenProduct(slug));
+        setLoaded(undefined);
         setError(null);
         setSelectedVariantId(null);
         setMessage(null);
@@ -63,12 +65,11 @@ function ProductDetail() {
         loadProduct(slug)
             .then((found) => {
                 if (!live) return;
-                setProduct(found);
+                setLoaded(found);
                 if (found) trackViewItem({ id: found.id, name: found.name, price: found.basePrice, quantity: 1 });
             })
             .catch((err) => {
-                // One seen a moment ago stays up.
-                if (live && !seenProduct(slug)) setError(err instanceof ServerDownError ? DOWN_MESSAGE : "We couldn't load this piece. Check your connection and try again.");
+                if (live) setError(err instanceof ServerDownError ? DOWN_MESSAGE : "We couldn't load this piece. Check your connection and try again.");
             });
         return () => { live = false; };
     }, [slug]);
@@ -79,7 +80,7 @@ function ProductDetail() {
         if (message?.tone === "error") said.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
     }, [message]);
 
-    if (error) return <ErrorState message={error} />;
+    if (error && !product) return <ErrorState message={error} />;
     if (product === undefined) return <ProductSkeleton />;
     if (product === null) {
         return (

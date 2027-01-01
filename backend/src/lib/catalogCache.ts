@@ -6,9 +6,9 @@ import { isDatabaseDown } from "./databaseDown.js"
 //
 // Anything that could change them goes through this server, which calls
 // writeStarted/writeEnded around it, so a change shows at once. An edit made
-// straight in the database shows within the hour. If the database can't be
+// straight in the database shows within six hours. If the database can't be
 // reached, the last copy is served so the shop can still be browsed.
-const KEEP_MS = (process.env.CATALOG_CACHE_SECONDS ? Number(process.env.CATALOG_CACHE_SECONDS) : 60 * 60) * 1000;
+const KEEP_MS = (process.env.CATALOG_CACHE_SECONDS ? Number(process.env.CATALOG_CACHE_SECONDS) : 6 * 60 * 60) * 1000;
 
 type Entry = { at: number; version: number; value: unknown };
 

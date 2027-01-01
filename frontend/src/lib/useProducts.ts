@@ -1,23 +1,40 @@
 import { useEffect, useState, useSyncExternalStore } from "react"
 import { changesMade, DOWN_MESSAGE, ServerDownError } from "./api"
-import { fetchCatalog, fetchProduct } from "./products"
+import { fetchCatalog, fetchProduct, fetchSavedCatalog } from "./products"
 import type { Catalog, Product } from "./products"
 
 // Moving between the homepage and the shop reuses the list for a minute
 // instead of asking the server again each time.
 const FRESH_FOR_MS = 60_000;
+// The free server can be asleep, and takes up to a minute or two to wake. After
+// this long the saved list is shown, until the real one arrives.
+const SLOW_MS = 2000;
 // The last list that arrived. Shown at once while a newer one loads, so going
 // back to the shop never blinks or loses the visitor's place.
 let latest: Catalog | null = null;
 const watching = new Set<() => void>();
 let cached: { at: number; changes: number; request: Promise<Catalog> } | null = null;
 
+function show(found: Catalog) {
+    latest = found;
+    watching.forEach((tell) => tell());
+}
+
+async function showSaved() {
+    if (latest) return;
+    const saved = await fetchSavedCatalog().catch(() => null);
+    if (saved && !latest) show(saved);
+}
+
 export function loadCatalog() {
     if (!cached || Date.now() - cached.at > FRESH_FOR_MS || cached.changes !== changesMade()) {
-        const request = fetchCatalog();
+        const slow = setTimeout(showSaved, SLOW_MS);
+        const request = fetchCatalog()
+            .catch(async (err) => { await showSaved(); throw err; })
+            .finally(() => clearTimeout(slow));
         cached = { at: Date.now(), changes: changesMade(), request };
         // A failed request mustn't be reused: the next page gets a fresh try.
-        request.then((found) => { latest = found; watching.forEach((tell) => tell()); }, () => { /* told below */ });
+        request.then(show, () => { /* told below */ });
         request.catch(() => { if (cached?.request === request) cached = null; });
     }
     return cached.request;
@@ -30,8 +47,6 @@ function watch(tell: () => void) {
     return () => { watching.delete(tell); };
 }
 
-export const seenProduct = (slug: string | undefined) => latest?.products.find((product) => product.slug === slug);
-
 // One product, from the list when it's there: no second wait for something the
 // visitor just saw in the shop. Null when there's no such product.
 export async function loadProduct(slug: string): Promise<Product | null> {
@@ -42,14 +57,13 @@ export async function loadProduct(slug: string): Promise<Product | null> {
 // `again`: when this changes, look for a newer list (for something that stays
 // on screen from page to page).
 export function useProducts(again = "") {
-    const [catalog, setCatalog] = useState(latest);
+    const catalog = useSeenCatalog();
     const [error, setError] = useState<string | null>(null);
     const [down, setDown] = useState(false);
 
     useEffect(() => {
         let live = true;
         loadCatalog()
-            .then((found) => { if (live) setCatalog(found); })
             .catch((err) => {
                 if (!live || latest) return;
                 if (err instanceof ServerDownError) {

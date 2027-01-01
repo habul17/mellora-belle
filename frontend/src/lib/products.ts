@@ -58,6 +58,13 @@ export async function fetchCatalog(): Promise<Catalog> {
     return { products: data.products.map(withText), offers: data.offers ?? [] };
 }
 
+// The products as they were when this version of the site was published (see
+// vite.config.ts). Without the coupons: one that has ended must not be promised.
+export async function fetchSavedCatalog(): Promise<Catalog> {
+    const data = await (await fetch("/saved-products.json")).json();
+    return { products: data.products.map(withText), offers: [] };
+}
+
 // Null when there's no such product (a mistyped or old link).
 export async function fetchProduct(slug: string): Promise<Product | null> {
     const response = await fetch(`${API}/products/${encodeURIComponent(slug)}`);
