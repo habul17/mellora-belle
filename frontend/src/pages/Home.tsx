@@ -22,7 +22,7 @@ import { badgeClass, eyebrowClass, goldEyebrowClass, sectionTitleClass } from ".
 // product, or the shop once that product is gone.
 const PHOTO = "https://res.cloudinary.com/ozdnlp8w/image/upload";
 const HERO = [
-    { src: `${PHOTO}/v1792355057/WhatsApp_Image_2026-10-19_at_01.53.37.jpg`, name: "Pink Bloom", slug: "pink-bloom-co-ord-set" },
+    { src: `${PHOTO}/v1792355057/WhatsApp_Image_2026-10-19_at_01.53.37.jpg`, name: "Pink Blossom", slug: "pink-blossom-cord-set" },
     { src: `${PHOTO}/v1787977557/IMG_6520.jpg`, name: "Ocean Bloom", slug: "ocean-bloom-designer-kurthi" },
     { src: `${PHOTO}/v1787977607/IMG_6713.jpg`, name: "Olive Aura", slug: "olive-aura-co-ordset" },
 ];

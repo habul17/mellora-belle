@@ -39,8 +39,8 @@ async function main() {
             weight: 600,
             isActive: true,
             images: [
-                "https://res.cloudinary.com/ozdnlp8w/image/upload/v1787977496/IMG_6540.jpg",
                 "https://res.cloudinary.com/ozdnlp8w/image/upload/v1787977479/IMG_6654.jpg",
+                "https://res.cloudinary.com/ozdnlp8w/image/upload/v1787977496/IMG_6540.jpg",
                 "https://res.cloudinary.com/ozdnlp8w/image/upload/v1787977477/IMG_6652.jpg",
                 "https://res.cloudinary.com/ozdnlp8w/image/upload/v1787977472/IMG_6649.jpg"
             ],
