@@ -46,6 +46,9 @@ export const ChatIcon = (p: SVGProps<SVGSVGElement>) => (
 export const CheckIcon = (p: SVGProps<SVGSVGElement>) => (
     <Icon {...p}><path d="m5 12 5 5 9-10" /></Icon>
 );
+export const CopyIcon = (p: SVGProps<SVGSVGElement>) => (
+    <Icon {...p}><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15H4V4h11v1" /></Icon>
+);
 export const SearchIcon = (p: SVGProps<SVGSVGElement>) => (
     <Icon {...p}><circle cx="11" cy="11" r="6" /><path d="m20 20-4.5-4.5" /></Icon>
 );

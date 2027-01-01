@@ -1,8 +1,9 @@
 import { shipsFree } from "../lib/offers"
 import type { Offer } from "../lib/offers"
 import { formatPrice } from "../lib/format"
-import { codeClass, eyebrowClass, goldEyebrowClass, sectionTitleClass } from "../lib/styles"
+import { eyebrowClass, goldEyebrowClass, sectionTitleClass } from "../lib/styles"
 import { isNewYear } from "../lib/newYear"
+import { CopyCode } from "./CopyCode"
 import { NewYear } from "./NewYear"
 import { ButtonLink, Container } from "./ui"
 
@@ -22,7 +23,7 @@ export function OffersSection({ offers }: { offers: Offer[] }) {
                     <ul className={`mx-auto mt-8 flex max-w-4xl flex-col divide-y ${isNewYear ? "divide-ivory/15" : "divide-stone"} sm:mt-10 sm:flex-row sm:divide-x sm:divide-y-0`}>
                         {offers.map((offer) => (
                             <li key={offer.id} className="flex flex-1 items-center justify-between gap-4 py-4 text-left sm:flex-col sm:justify-start sm:gap-2 sm:px-6 sm:py-2 sm:text-center">
-                                <span>{offer.name}<span className="block"><span className={`my-1.5 ${codeClass}`}>{offer.code}</span></span>{shipsFree(offer) && <span className={`block text-sm ${quiet}`}>Free shipping too</span>}</span>
+                                <span>{offer.name}<span className="block"><CopyCode code={offer.code} className={`my-1.5 ${isNewYear ? "focus-visible:outline-gold" : ""}`} /></span>{shipsFree(offer) && <span className={`block text-sm ${quiet}`}>Free shipping too</span>}</span>
                                 <strong className={`shrink-0 pr-1 font-serif text-3xl font-medium lining-nums sm:order-first sm:pr-0 sm:text-4xl ${isNewYear ? "text-gold" : "text-plum"}`}>{formatPrice(offer.discount)} off</strong>
                             </li>
                         ))}

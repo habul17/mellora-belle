@@ -1,7 +1,6 @@
 /* The clothes rail on the home page. Every piece takes one slot and stays in
    it; only transforms move, so sliding is smooth on small phones.
-   --turn (set by Rail.tsx): 0 is turned to the front, 1 is side-on.
-   --aside-by: how far it has moved out of the way, -1 (left) to 1 (right).
+   --aside-by (set by Rail.tsx): how far it has moved out of the way, -1 (left) to 1 (right).
    --cm is one centimetre of a real dress, so they hang as long as they are. */
 .rail {
     --cm: 3px;
@@ -86,14 +85,6 @@
     max-width: none;
     translate: -50%;
     pointer-events: none;
-}
-.rail-tag {
-    position: absolute;
-    top: 24%;
-    left: 50%;
-    translate: -50%;
-    rotate: -3deg;
-    opacity: var(--turn, 1);
 }
 
 /* Cloth keeps moving for a moment after it's turned. */

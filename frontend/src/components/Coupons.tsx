@@ -7,8 +7,9 @@ import type { Offer, OfferLine } from "../lib/offers"
 import type { Product } from "../lib/products"
 import { formatPrice } from "../lib/format"
 import { closedCoupons } from "../lib/resume"
-import { buttonClass, codeClass, inputClass, linkClass } from "../lib/styles"
+import { buttonClass, inputClass, linkClass } from "../lib/styles"
 import { useProducts } from "../lib/useProducts"
+import { CopyCode } from "./CopyCode"
 import { CheckIcon, CloseIcon, CouponIcon } from "./icons"
 import { Button, Modal } from "./ui"
 
@@ -101,7 +102,7 @@ function CouponList({ products, offers, onClose }: { products: Product[]; offers
                                 </p>
                                 <div className="min-w-0 flex-1 px-4 py-3.5 text-sm">
                                     <h3 className="font-sans text-base">{offer.name}</h3>
-                                    <p className={`my-1.5 ${codeClass}`}>{offer.code}</p>
+                                    <p><CopyCode code={offer.code} className="my-1.5" /></p>
                                     {shipsFree(offer) && <p className="text-muted">Free shipping too</p>}
                                     {offer.minCategories > 1 && (
                                         <ul className="mt-2 flex flex-wrap gap-1.5">

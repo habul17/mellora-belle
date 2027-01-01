@@ -68,7 +68,6 @@ function useTurning(pieces: Piece[], open: number) {
     const draw = useCallback((i: number) => {
         const piece = slide.current?.children[i] as HTMLElement | undefined, pose = poses.current[i]?.now;
         if (!piece || !pose) return;
-        piece.style.setProperty("--turn", pose.turn.toFixed(3));
         piece.style.setProperty("--aside-by", pose.aside.toFixed(3));
         const here = pictures.current[i] ?? [], at = Math.round(pose.turn * (models[i]!.length - 1));
         // The nearest picture there is.
@@ -258,7 +257,6 @@ function Pieces({ pieces }: { pieces: Piece[] }) {
                                 className="rail-hang">
                                 <span className="rail-turn">
                                     <canvas width={672} height={1080} aria-hidden="true" />
-                                    <Left product={product} />
                                 </span>
                             </Link>
                         </li>
@@ -275,6 +273,7 @@ function Pieces({ pieces }: { pieces: Piece[] }) {
                         {shown.compareAtPrice && shown.compareAtPrice > shown.basePrice && (
                             <span className="ml-2 text-muted line-through">{formatPrice(shown.compareAtPrice)}</span>
                         )}
+                        <Left product={shown} />
                     </p>
                 </div>
                 <button type="button" onClick={() => show(open + 1)} disabled={open === pieces.length - 1} aria-label="Next piece" className={arrow}><ChevronRight /></button>
@@ -286,11 +285,11 @@ function Pieces({ pieces }: { pieces: Piece[] }) {
     );
 }
 
-// A small tag on a piece that's almost gone.
+// Said next to the price of a piece that's almost gone.
 function Left({ product }: { product: Product }) {
     const left = product.variants.reduce((sum, v) => sum + Math.max(0, v.stockQuantity), 0);
     if (left > LAST_FEW) return null;
-    return <span className="rail-tag rounded-tag bg-ink px-2 py-1 text-[11px] leading-none font-medium whitespace-nowrap text-ivory" aria-hidden="true">Only {left} left</span>;
+    return <span className="rail-left ml-3 whitespace-nowrap text-plum">Only {left} left</span>;
 }
 
 // The hangers while the clothes are on their way.
